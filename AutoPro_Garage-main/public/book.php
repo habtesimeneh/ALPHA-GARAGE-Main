@@ -331,7 +331,7 @@ $customerBookings = Database::all(
       <div class="mt-3 d-flex gap-2 align-items-center">
         <a href="<?= e(url('book.php')) ?>" class="btn btn-primary btn-sm">&larr; <?= e(t('Book Another Appointment', 'Book Another Appointment')) ?></a>
         <?php if (in_array($viewAppointment['status'], ['scheduled', 'confirmed'], true) && empty($viewAppointment['converted_job_id'])): ?>
-          <form method="post" action="<?= e(url('book.php')) ?>" class="inline-form" onsubmit="return confirm('<?= e(t('Are you sure you want to cancel this appointment?', 'Are you sure you want to cancel this appointment?')) ?>');">
+          <form method="post" action="<?= e(url('book.php')) ?>" class="inline-form" data-confirm="<?= e(t('Are you sure you want to cancel this appointment?', 'Are you sure you want to cancel this appointment?')) ?>">
             <?= csrf_field() ?>
             <input type="hidden" name="cancel_booking" value="1">
             <input type="hidden" name="appointment_id" value="<?= (int) $viewAppointment['id'] ?>">
@@ -360,7 +360,7 @@ $customerBookings = Database::all(
           <div class="mb-3">
             <label class="form-label font-weight-bold" for="portalVehicleId"><?= e(t('Select Vehicle', 'Select Vehicle')) ?> <span class="text-danger">*</span></label>
             <?php if (count($myVehicles) > 0): ?>
-              <select class="input mb-2" id="portalVehicleId" name="vehicle_id">
+              <select class="input mb-2" id="portalVehicleId" name="vehicle_id"<?= !empty($errors['vehicle_id']) ? ' aria-invalid="true" aria-describedby="err_vehicle_id"' : '' ?>>
                 <?php foreach ($myVehicles as $veh): ?>
                   <option value="<?= e((string) $veh['id']) ?>" <?= (string) $veh['id'] === $v['vehicle_id'] ? 'selected' : '' ?>>
                     <?= e($veh['make'] . ' ' . $veh['model'] . ' (' . $veh['plate_number'] . ')') ?>
@@ -371,7 +371,7 @@ $customerBookings = Database::all(
               <p class="small text-muted mb-2"><?= e(t('No vehicles currently registered on your account. Please enter your vehicle details below:', 'No vehicles currently registered on your account. Please enter your vehicle details below:')) ?></p>
             <?php endif; ?>
             <?php if (!empty($errors['vehicle_id'])): ?>
-              <span class="text-danger small"><?= e(t($errors['vehicle_id'], $errors['vehicle_id'])) ?></span>
+              <span class="text-danger small" id="err_vehicle_id"><?= e(t($errors['vehicle_id'], $errors['vehicle_id'])) ?></span>
             <?php endif; ?>
           </div>
 
@@ -380,19 +380,19 @@ $customerBookings = Database::all(
             <input type="hidden" name="vehicle_mode" value="new">
             <div class="row mb-3">
               <div class="col-md-4">
-                <label class="form-label small" for="portalPlateNumber"><?= e(t('Plate Number', 'Plate Number')) ?> <span class="text-danger">*</span></label>
-                <input type="text" class="input" id="portalPlateNumber" name="plate_number" value="<?= e($v['plate_number']) ?>" placeholder="e.g. 3-A12345" style="text-transform:uppercase;">
-                <?php if (!empty($errors['plate_number'])): ?><span class="text-danger small"><?= e(t($errors['plate_number'], $errors['plate_number'])) ?></span><?php endif; ?>
+                <label class="form-label small" for="portalPlateNumber"><?= e(t('Plate Number', 'Plate Number')) ?> <span class="text-danger" aria-hidden="true">*</span></label>
+                <input type="text" class="input text-uppercase" id="portalPlateNumber" name="plate_number" value="<?= e($v['plate_number']) ?>" placeholder="e.g. 3-A12345"<?= !empty($errors['plate_number']) ? ' aria-invalid="true" aria-describedby="err_plate_number"' : '' ?>>
+                <?php if (!empty($errors['plate_number'])): ?><span class="text-danger small" id="err_plate_number"><?= e(t($errors['plate_number'], $errors['plate_number'])) ?></span><?php endif; ?>
               </div>
               <div class="col-md-4">
-                <label class="form-label small" for="portalMake"><?= e(t('Make', 'Make')) ?> <span class="text-danger">*</span></label>
-                <input type="text" class="input" id="portalMake" name="make" value="<?= e($v['make']) ?>" placeholder="e.g. Toyota">
-                <?php if (!empty($errors['make'])): ?><span class="text-danger small"><?= e(t($errors['make'], $errors['make'])) ?></span><?php endif; ?>
+                <label class="form-label small" for="portalMake"><?= e(t('Make', 'Make')) ?> <span class="text-danger" aria-hidden="true">*</span></label>
+                <input type="text" class="input" id="portalMake" name="make" value="<?= e($v['make']) ?>" placeholder="e.g. Toyota"<?= !empty($errors['make']) ? ' aria-invalid="true" aria-describedby="err_make"' : '' ?>>
+                <?php if (!empty($errors['make'])): ?><span class="text-danger small" id="err_make"><?= e(t($errors['make'], $errors['make'])) ?></span><?php endif; ?>
               </div>
               <div class="col-md-4">
-                <label class="form-label small" for="portalModel"><?= e(t('Model', 'Model')) ?> <span class="text-danger">*</span></label>
-                <input type="text" class="input" id="portalModel" name="model" value="<?= e($v['model']) ?>" placeholder="e.g. Corolla">
-                <?php if (!empty($errors['model'])): ?><span class="text-danger small"><?= e(t($errors['model'], $errors['model'])) ?></span><?php endif; ?>
+                <label class="form-label small" for="portalModel"><?= e(t('Model', 'Model')) ?> <span class="text-danger" aria-hidden="true">*</span></label>
+                <input type="text" class="input" id="portalModel" name="model" value="<?= e($v['model']) ?>" placeholder="e.g. Corolla"<?= !empty($errors['model']) ? ' aria-invalid="true" aria-describedby="err_model"' : '' ?>>
+                <?php if (!empty($errors['model'])): ?><span class="text-danger small" id="err_model"><?= e(t($errors['model'], $errors['model'])) ?></span><?php endif; ?>
               </div>
             </div>
           <?php endif; ?>
@@ -417,22 +417,22 @@ $customerBookings = Database::all(
 
           <div class="row mb-3">
             <div class="col-md-6">
-              <label class="form-label font-weight-bold" for="appointment_date"><?= e(t('Preferred Date', 'Preferred Date')) ?> <span class="text-danger">*</span></label>
+              <label class="form-label font-weight-bold" for="appointment_date"><?= e(t('Preferred Date', 'Preferred Date')) ?> <span class="text-danger" aria-hidden="true">*</span></label>
               <input type="date" class="input" id="appointment_date" name="appointment_date"
-                     min="<?= e(date('Y-m-d')) ?>" value="<?= e($v['appointment_date']) ?>" required>
+                     min="<?= e(date('Y-m-d')) ?>" value="<?= e($v['appointment_date']) ?>" required<?= !empty($errors['appointment_date']) ? ' aria-invalid="true" aria-describedby="err_appointment_date"' : '' ?>>
               <?php if (!empty($errors['appointment_date'])): ?>
-                <span class="text-danger small"><?= e(t($errors['appointment_date'], $errors['appointment_date'])) ?></span>
+                <span class="text-danger small" id="err_appointment_date"><?= e(t($errors['appointment_date'], $errors['appointment_date'])) ?></span>
               <?php endif; ?>
             </div>
             <div class="col-md-6">
-              <label class="form-label font-weight-bold" for="appointment_time"><?= e(t('Preferred Time Slot', 'Preferred Time Slot')) ?> <span class="text-danger">*</span></label>
-              <select class="input" id="appointment_time" name="appointment_time" required>
+              <label class="form-label font-weight-bold" for="appointment_time"><?= e(t('Preferred Time Slot', 'Preferred Time Slot')) ?> <span class="text-danger" aria-hidden="true">*</span></label>
+              <select class="input" id="appointment_time" name="appointment_time" required<?= !empty($errors['appointment_time']) ? ' aria-invalid="true" aria-describedby="err_appointment_time"' : '' ?>>
                 <?php foreach (['08:30', '09:00', '10:00', '11:00', '13:30', '14:30', '15:30', '16:30'] as $slot): ?>
                   <option value="<?= $slot ?>" <?= $v['appointment_time'] === $slot ? 'selected' : '' ?>><?= $slot ?></option>
                 <?php endforeach; ?>
               </select>
               <?php if (!empty($errors['appointment_time'])): ?>
-                <span class="text-danger small"><?= e(t($errors['appointment_time'], $errors['appointment_time'])) ?></span>
+                <span class="text-danger small" id="err_appointment_time"><?= e(t($errors['appointment_time'], $errors['appointment_time'])) ?></span>
               <?php endif; ?>
             </div>
           </div>
@@ -486,7 +486,7 @@ $customerBookings = Database::all(
       <div class="card card-support-callout shadow-sm mb-4">
         <h4 class="h6 font-weight-bold mb-2 text-gold"><?= e(t('Need Immediate Roadside Assistance?', 'Need Immediate Roadside Assistance?')) ?></h4>
         <p class="small text-muted mb-2"><?= e(t('For urgent repairs or towing, contact our 24/7 emergency dispatch directly.', 'For urgent repairs or towing, contact our 24/7 emergency dispatch directly.')) ?></p>
-        <p class="font-weight-bold text-gold mb-0" style="font-size: 1.05rem;">&#9742; <?= e(Setting::get('garage_phone', '+251 11 000 0000')) ?></p>
+        <p class="font-weight-bold text-gold mb-0 text-md">&#9742; <?= e(Setting::get('garage_phone', '+251 11 000 0000')) ?></p>
       </div>
     </div>
   </div>

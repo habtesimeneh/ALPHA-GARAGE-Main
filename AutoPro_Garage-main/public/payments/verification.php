@@ -118,7 +118,7 @@ if ($reviewId > 0) {
     }
 }
 
-ui_header('Payment Verification', 'payments');
+ui_header('Payment Verification', 'payments', ['styles' => ['payments']]);
 page_header(
     t('Payment Verification Queue', 'የክፍያ ማረጋገጫ ረድፍ'),
     t('Review and verify manual customer bank transfers, Telebirr, and cash payments against ledger',
@@ -127,14 +127,14 @@ page_header(
 ?>
 
 <!-- Payment Sub-Navigation -->
-<div class="tabs mb2" style="display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--border-color,#334155);padding-bottom:12px;margin-bottom:24px;">
+<div class="tabs pm-subnav">
     <a href="<?= e(url('payments/')) ?>" class="btn btn-ghost btn-sm">
         <?= e(t('Payment History', 'የክፍያ ታሪክ')) ?>
     </a>
-    <a href="<?= e(url('payments/verification.php')) ?>" class="btn btn-primary btn-sm" style="position:relative;">
+    <a href="<?= e(url('payments/verification.php')) ?>" class="btn btn-primary btn-sm">
         <?= e(t('Verification Queue', 'የማረጋገጫ ረድፍ')) ?>
         <?php if ($pendingBadge > 0): ?>
-            <span style="background:#EF4444;color:#fff;font-size:0.75rem;font-weight:700;padding:2px 7px;border-radius:9999px;margin-left:6px;"><?= $pendingBadge ?></span>
+            <span class="pm-count-badge"><?= $pendingBadge ?></span>
         <?php endif; ?>
     </a>
     <?php if (can('payments.methods')): ?>
@@ -156,34 +156,34 @@ page_header(
 
 <!-- KPI Summary Cards -->
 <div class="grid-4 mb3">
-    <div class="card" style="border-left:4px solid #F59E0B;padding:16px;">
+    <div class="card pv-kpi-card pv-kpi-pending">
         <div class="muted small"><?= e(t('Pending Verification', 'ማረጋገጫ የሚጠብቁ')) ?></div>
-        <div style="font-size:1.75rem;font-weight:700;color:#F59E0B;margin-top:4px;"><?= $stats['pending_count'] ?></div>
+        <div class="pv-kpi-value pv-kpi-value-pending"><?= $stats['pending_count'] ?></div>
         <div class="muted small"><?= e(money($stats['pending_amount'])) ?> <?= e(t('awaiting review', 'በግምገማ ላይ ያለ')) ?></div>
     </div>
-    <div class="card" style="border-left:4px solid #3B82F6;padding:16px;">
+    <div class="card pv-kpi-card pv-kpi-review">
         <div class="muted small"><?= e(t('Under Review', 'በግምገማ ላይ')) ?></div>
-        <div style="font-size:1.75rem;font-weight:700;color:#3B82F6;margin-top:4px;"><?= $stats['under_review_count'] ?></div>
+        <div class="pv-kpi-value pv-kpi-value-review"><?= $stats['under_review_count'] ?></div>
         <div class="muted small"><?= e(t('Currently locked by staff', 'በሰራተኛ የተያዙ')) ?></div>
     </div>
-    <div class="card" style="border-left:4px solid #10B981;padding:16px;">
+    <div class="card pv-kpi-card pv-kpi-approved">
         <div class="muted small"><?= e(t('Verified & Settled', 'የተረጋገጡ እና የተመዘገቡ')) ?></div>
-        <div style="font-size:1.75rem;font-weight:700;color:#10B981;margin-top:4px;"><?= $stats['verified_count'] ?></div>
+        <div class="pv-kpi-value pv-kpi-value-approved"><?= $stats['verified_count'] ?></div>
         <div class="muted small"><?= e(money($stats['verified_amount'])) ?> <?= e(t('credited', 'ገቢ የተደረገ')) ?></div>
     </div>
-    <div class="card" style="border-left:4px solid #EF4444;padding:16px;">
+    <div class="card pv-kpi-card pv-kpi-rejected">
         <div class="muted small"><?= e(t('Rejected Submissions', 'ውድቅ የተደረጉ')) ?></div>
-        <div style="font-size:1.75rem;font-weight:700;color:#EF4444;margin-top:4px;"><?= $stats['rejected_count'] ?></div>
+        <div class="pv-kpi-value pv-kpi-value-rejected"><?= $stats['rejected_count'] ?></div>
         <div class="muted small"><?= e(t('Non-settling transfers', 'ያልተመዘገቡ')) ?></div>
     </div>
 </div>
 
 <!-- Modal: Review Specific Submission -->
 <?php if ($reviewItem): ?>
-<div class="card mb3" style="border:2px solid var(--gold,#D4AF37);background:var(--card-bg,#1E293B);padding:24px;">
-    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border-color,#334155);padding-bottom:14px;margin-bottom:20px;">
+<div class="card pv-review-card mb3">
+    <div class="pv-review-head">
         <div>
-            <h3 style="margin:0;color:var(--gold,#D4AF37);">
+            <h3 class="pv-review-title">
                 <?= e(t('Review Payment Submission: ', 'የክፍያ ማረጋገጫ ግምገማ: ')) ?>
                 <span class="mono"><?= e($reviewItem['submission_number']) ?></span>
             </h3>
@@ -192,7 +192,7 @@ page_header(
                 <?= e(t('Submitted: ', 'የቀረበበት ቀን: ') . fmt_datetime($reviewItem['created_at'])) ?>
             </span>
         </div>
-        <div style="display:flex;gap:8px;align-items:center;">
+        <div class="pv-review-badges">
             <?php
             $statusBadges = [
                 'pending_verification' => '<span class="badge badge-pending">' . e(t('Pending Verification', 'ማረጋገጫ የሚጠብቅ')) . '</span>',
@@ -206,13 +206,13 @@ page_header(
         </div>
     </div>
 
-    <div class="grid-2" style="gap:24px;">
+    <div class="grid-2 pv-cols">
         <!-- Left Column: Transaction & Customer Details -->
         <div>
-            <h4 style="margin-top:0;color:var(--text-light,#F8FAFC);"><?= e(t('Transaction Details', 'የግብይት ዝርዝር')) ?></h4>
-            <table class="table" style="background:transparent;">
+            <h4 class="pv-heading"><?= e(t('Transaction Details', 'የግብይት ዝርዝር')) ?></h4>
+            <table class="table pv-detail-table">
                 <tr>
-                    <td class="muted" style="width:160px;"><?= e(t('Payment Provider', 'የክፍያ አቅራቢ')) ?>:</td>
+                    <td class="muted pv-label-cell"><?= e(t('Payment Provider', 'የክፍያ አቅራቢ')) ?>:</td>
                     <td>
                         <strong><?= e(current_lang() === 'am' ? ($reviewItem['display_provider_name_am'] ?? $reviewItem['display_provider_name']) : $reviewItem['display_provider_name']) ?></strong>
                         <span class="mono small muted">(<?= e($reviewItem['method_code']) ?>)</span>
@@ -229,11 +229,11 @@ page_header(
                 </tr>
                 <tr>
                     <td class="muted"><?= e(t('Submitted Amount', 'የቀረበው የገንዘብ መጠን')) ?>:</td>
-                    <td><strong style="font-size:1.25rem;color:var(--gold,#D4AF37);"><?= e(money($reviewItem['amount'])) ?></strong></td>
+                    <td><strong class="pv-amount"><?= e(money($reviewItem['amount'])) ?></strong></td>
                 </tr>
                 <tr>
                     <td class="muted"><?= e(t('Transaction Reference', 'የግብይት ማረጋገጫ ቁጥር')) ?>:</td>
-                    <td><strong class="mono" style="background:rgba(212,175,55,0.1);padding:3px 8px;border-radius:4px;border:1px solid rgba(212,175,55,0.3);"><?= e($reviewItem['transaction_reference'] ?: '—') ?></strong></td>
+                    <td><strong class="mono pv-ref"><?= e($reviewItem['transaction_reference'] ?: '—') ?></strong></td>
                 </tr>
                 <tr>
                     <td class="muted"><?= e(t('Transaction Timestamp', 'የግብይት ቀንና ሰዓት')) ?>:</td>
@@ -266,36 +266,35 @@ page_header(
 
         <!-- Right Column: Proof Attachment & Review Controls -->
         <div>
-            <h4 style="margin-top:0;color:var(--text-light,#F8FAFC);"><?= e(t('Payment Proof Screenshot / Slip', 'የክፍያ ማረጋገጫ ስክሪንሾት / ደረሰኝ')) ?></h4>
-            <div style="border:1px solid var(--border-color,#334155);border-radius:8px;padding:12px;background:rgba(0,0,0,0.15);min-height:220px;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+            <h4 class="pv-heading"><?= e(t('Payment Proof Screenshot / Slip', 'የክፍያ ማረጋገጫ ስክሪንሾት / ደረሰኝ')) ?></h4>
+            <div class="pv-proof-box">
                 <?php if (!empty($reviewItem['proof_file_path'])): ?>
                     <?php
                     $isPdf = $reviewItem['proof_file_mime'] === 'application/pdf';
                     $proofUrl = url('payments/proof.php?id=' . $reviewItem['id']);
                     ?>
                     <?php if ($isPdf): ?>
-                        <div style="text-align:center;padding:24px;">
-                            <div style="font-size:3rem;margin-bottom:8px;">📄</div>
-                            <div style="font-weight:600;margin-bottom:12px;"><?= e(t('PDF Document Receipt Attached', 'የፒዲኤፍ ሰነድ ደረሰኝ ተያይዟል')) ?></div>
-                            <a href="<?= e($proofUrl) ?>" target="_blank" class="btn btn-outline btn-sm">
+                        <div class="pv-pdf-box">
+                            <div class="pv-pdf-icon" aria-hidden="true">📄</div>
+                            <div class="pv-pdf-title"><?= e(t('PDF Document Receipt Attached', 'የፒዲኤፍ ሰነድ ደረሰኝ ተያይዟል')) ?></div>
+                            <a href="<?= e($proofUrl) ?>" target="_blank" rel="noopener" class="btn btn-outline btn-sm">
                                 <?= e(t('Open PDF Proof in New Tab', 'ፒዲኤፍ ደረሰኝ በሌላ መስኮት ክፈት')) ?>
                             </a>
                         </div>
                     <?php else: ?>
-                        <div style="text-align:center;">
-                            <a href="<?= e($proofUrl) ?>" target="_blank" title="<?= e(t('Click to open full high-resolution proof', 'ትልቁን ምስል ለመክፈት ጠቅ ያድርጉ')) ?>">
-                                <img src="<?= e($proofUrl) ?>" alt="Payment Proof"
-                                     style="max-width:100%;max-height:260px;object-fit:contain;border-radius:6px;box-shadow:0 4px 12px rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.1);">
+                        <div class="pv-proof-img-wrap">
+                            <a href="<?= e($proofUrl) ?>" target="_blank" rel="noopener" title="<?= e(t('Click to open full high-resolution proof', 'ትልቁን ምስል ለመክፈት ጠቅ ያድርጉ')) ?>">
+                                <img src="<?= e($proofUrl) ?>" alt="<?= e(t('Payment proof', 'የክፍያ ማረጋገጫ')) ?>" class="pv-proof-img">
                             </a>
                             <div class="mt1">
-                                <a href="<?= e($proofUrl) ?>" target="_blank" class="btn btn-ghost btn-sm">
+                                <a href="<?= e($proofUrl) ?>" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">
                                     🔍 <?= e(t('View Full Resolution', 'ሙሉውን ምስል ክፈት')) ?>
                                 </a>
                             </div>
                         </div>
                     <?php endif; ?>
                 <?php else: ?>
-                    <div class="muted small" style="text-align:center;padding:20px;">
+                    <div class="muted small pv-no-proof">
                         <?= e(t('No proof image uploaded (Cash / Over-the-Counter or direct deposit).', 'ምንም ስክሪንሾት አልተያያዘም (ጥሬ ገንዘብ ወይም ቀጥታ ተቀማጭ)።')) ?>
                     </div>
                 <?php endif; ?>
@@ -303,12 +302,12 @@ page_header(
 
             <!-- Reviewer Decision Box -->
             <?php if (in_array($reviewItem['status'], ['pending_verification', 'under_review'], true)): ?>
-                <div class="card mt2" style="background:rgba(255,255,255,0.02);border:1px solid var(--border-color,#334155);padding:16px;">
-                    <h5 style="margin-top:0;margin-bottom:12px;"><?= e(t('Verification Action', 'የማረጋገጫ እርምጃ')) ?></h5>
+                <div class="card mt2 pv-decision-card">
+                    <h5 class="pv-decision-title"><?= e(t('Verification Action', 'የማረጋገጫ እርምጃ')) ?></h5>
 
                     <?php if ($reviewItem['method_type'] === 'cash'): ?>
                     <!-- Special Cash Reconciliation Section -->
-                    <div class="alert alert-info mb2" style="font-size:0.88rem;padding:10px 14px;">
+                    <div class="alert alert-info mb2 pv-cash-note">
                         <strong><?= e(t('Cash Reception Reconciliation', 'የጥሬ ገንዘብ ማስታረቂያ')) ?>:</strong>
                         <div><?= e(t('This is a cash payment intent. You can either reconcile with cash already recorded at the reception desk, or confirm physical intake now.',
                                    'ይህ የጥሬ ገንዘብ ክፍያ ጥያቄ ነው። በዴስክ ቀደም ሲል ከተመዘገበ ክፍያ ጋር ማዛመድ ወይም አሁን ጥሬ ገንዘቡን መቀበል ይችላሉ።')) ?></div>
@@ -331,11 +330,11 @@ page_header(
                                 <?php endforeach; ?>
                             </select>
                         </div>
-                        <button class="btn btn-primary btn-sm" type="submit" style="width:100%;background:#3B82F6;border-color:#3B82F6;">
+                        <button class="btn btn-primary btn-sm pv-btn-block pv-btn-blue" type="submit">
                             🔗 <?= e(t('Reconcile with Recorded Cash Receipt', 'በተመዘገበ የጥሬ ገንዘብ ደረሰኝ አዛምድ')) ?>
                         </button>
                     </form>
-                    <hr style="border:0;border-top:1px dashed var(--border-color,#334155);margin:14px 0;">
+                    <hr class="pv-divider">
                     <?php endif; ?>
 
                     <!-- Direct Cash Receipt Intake -->
@@ -353,7 +352,7 @@ page_header(
                             <input class="input" type="text" id="cash_notes" name="review_notes"
                                    placeholder="<?= e(t('e.g. Received in cash at garage reception desk', 'ምሳሌ: በጋራዥ የፊት ዴስክ በጥሬ ገንዘብ ተቀብያለሁ')) ?>">
                         </div>
-                        <button class="btn btn-primary btn-sm" type="submit" style="width:100%;background:#10B981;border-color:#10B981;">
+                        <button class="btn btn-primary btn-sm pv-btn-block pv-btn-green" type="submit">
                             💵 <?= e(t('Confirm Physical Cash Received at Desk', 'በዴስክ የተቀበሉትን ጥሬ ገንዘብ ያረጋግጡ')) ?>
                         </button>
                     </form>
@@ -374,13 +373,13 @@ page_header(
                             <input class="input" type="text" id="verify_notes" name="review_notes"
                                    placeholder="<?= e(t('e.g. Bank statement ref confirmed on CBE Portal', 'ምሳሌ: በሲቢኢ ፖርታል ላይ ተረጋግጧል')) ?>">
                         </div>
-                        <button class="btn btn-primary btn-sm" type="submit" style="width:100%;background:#10B981;border-color:#10B981;">
+                        <button class="btn btn-primary btn-sm pv-btn-block pv-btn-green" type="submit">
                             ✓ <?= e(t('Verify & Settle Payment', 'ክፍያውን አረጋግጥ እና መዝግብ')) ?>
                         </button>
                     </form>
                     <?php endif; ?>
 
-                    <hr style="border:0;border-top:1px dashed var(--border-color,#334155);margin:14px 0;">
+                    <hr class="pv-divider">
 
                     <!-- Rejection Form -->
                     <form method="post" action="<?= e(url('payments/verification.php')) ?>" data-validate novalidate>
@@ -396,7 +395,7 @@ page_header(
                                 <?php endforeach; ?>
                             </select>
                         </div>
-                        <div class="field" id="custom_reason_wrapper" style="display:none;">
+                        <div class="field" id="custom_reason_wrapper" hidden>
                             <label for="custom_rejection_reason"><?= e(t('Specify Other Reason:', 'ሌላ የተለየ ምክንያት ያብራሩ:')) ?></label>
                             <input class="input" type="text" id="custom_rejection_reason" name="custom_rejection_reason">
                         </div>
@@ -405,13 +404,13 @@ page_header(
                             <input class="input" type="text" id="reject_notes" name="review_notes"
                                    placeholder="<?= e(t('e.g. Reference number not found in our daily CBE statement', 'ምሳሌ: የግብይት ቁጥሩ በባንክ ሂሳባችን ውስጥ አልተገኘም')) ?>">
                         </div>
-                        <button class="btn btn-outline btn-sm" type="submit" style="width:100%;color:#EF4444;border-color:rgba(239,68,68,0.5);">
+                        <button class="btn btn-outline btn-sm pv-btn-block pv-btn-reject" type="submit">
                             ✕ <?= e(t('Reject Submission', 'ውድቅ አድርግ')) ?>
                         </button>
                     </form>
                 </div>
             <?php else: ?>
-                <div class="card mt2" style="background:rgba(255,255,255,0.02);padding:14px;">
+                <div class="card mt2 pv-audit-card">
                     <div class="small">
                         <strong><?= e(t('Audit Record:', 'የኦዲት መዝገብ:')) ?></strong><br>
                         <?= e(t('Reviewed by: ', 'ያረጋገጠው: ')) ?><strong><?= e($reviewItem['reviewer_name'] ?: 'Staff') ?></strong><br>
@@ -420,7 +419,7 @@ page_header(
                             <?= e(t('Receipt Created: ', 'የተዘጋጀ ደረሰኝ: ')) ?><strong><?= e($reviewItem['receipt_number']) ?></strong><br>
                             <?= e(t('Verified Amount: ', 'የተረጋገጠ መጠን: ')) ?><strong><?= e(money($reviewItem['verified_amount'])) ?></strong><br>
                         <?php elseif ($reviewItem['status'] === 'rejected'): ?>
-                            <span style="color:#EF4444;"><?= e(t('Rejection Reason: ', 'ውድቅ የተደረገበት ምክንያት: ')) ?><strong><?= e($reviewItem['rejection_reason']) ?></strong></span><br>
+                            <span class="pv-reject-text"><?= e(t('Rejection Reason: ', 'ውድቅ የተደረገበት ምክንያት: ')) ?><strong><?= e($reviewItem['rejection_reason']) ?></strong></span><br>
                         <?php endif; ?>
                         <?php if (!empty($reviewItem['review_notes'])): ?>
                             <div class="muted mt1"><?= e(t('Notes: ', 'ማስታወሻ: ')) ?><?= e($reviewItem['review_notes']) ?></div>
@@ -435,8 +434,8 @@ page_header(
 
 <!-- Submissions Queue Table & Filters -->
 <div class="card">
-    <form method="get" action="<?= e(url('payments/verification.php')) ?>" class="mb3" style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;">
-        <div style="flex:1;min-width:180px;">
+    <form method="get" action="<?= e(url('payments/verification.php')) ?>" class="mb3 pv-filters">
+        <div class="pv-filter-field">
             <label for="status" class="small muted"><?= e(t('Filter Status:', 'የሁኔታ ማጣሪያ:')) ?></label>
             <select class="input" id="status" name="status">
                 <option value="all" <?= $statusFilter === 'all' || $statusFilter === '' ? 'selected' : '' ?>><?= e(t('All Statuses', 'ሁሉም ሁኔታዎች')) ?></option>
@@ -447,7 +446,7 @@ page_header(
             </select>
         </div>
 
-        <div style="flex:1;min-width:180px;">
+        <div class="pv-filter-field">
             <label for="method_id" class="small muted"><?= e(t('Payment Provider:', 'የክፍያ አቅራቢ:')) ?></label>
             <select class="input" id="method_id" name="method_id">
                 <option value="0"><?= e(t('All Providers', 'ሁሉም አቅራቢዎች')) ?></option>
@@ -459,7 +458,7 @@ page_header(
             </select>
         </div>
 
-        <div style="flex:1;min-width:200px;">
+        <div class="pv-filter-field-wide">
             <label for="search" class="small muted"><?= e(t('Search Ref / Customer / Invoice:', 'መፈለጊያ ቁጥር / ደንበኛ / ደረሰኝ:')) ?></label>
             <input class="input" type="text" id="search" name="search" value="<?= e($searchFilter) ?>"
                    placeholder="<?= e(t('Search reference, customer, invoice...', 'ግብይት ቁጥር፣ ደንበኛ፣ ደረሰኝ...')) ?>">
@@ -483,14 +482,14 @@ page_header(
                     <th><?= e(t('Amount', 'መጠን')) ?></th>
                     <th><?= e(t('Proof', 'ማረጋገጫ')) ?></th>
                     <th><?= e(t('Status', 'ሁኔታ')) ?></th>
-                    <th style="text-align:right;"><?= e(t('Action', 'እርምጃ')) ?></th>
+                    <th class="text-right"><?= e(t('Action', 'እርምጃ')) ?></th>
                 </tr>
             </thead>
             <tbody>
                 <?php foreach ($submissions as $s): ?>
                 <tr>
                     <td class="mono">
-                        <a href="<?= e(url('payments/verification.php?review=' . $s['id'])) ?>" style="font-weight:600;color:var(--gold,#D4AF37);">
+                        <a href="<?= e(url('payments/verification.php?review=' . $s['id'])) ?>" class="pv-tracking-link">
                             <?= e($s['submission_number']) ?>
                         </a>
                     </td>
@@ -529,7 +528,7 @@ page_header(
                         echo $statusBadges[$s['status']] ?? '<span class="badge">' . e($s['status']) . '</span>';
                         ?>
                     </td>
-                    <td style="text-align:right;">
+                    <td class="text-right">
                         <a href="<?= e(url('payments/verification.php?review=' . $s['id'])) ?>" class="btn btn-outline btn-sm">
                             <?= e(t('Review', 'መርምር')) ?>
                         </a>
@@ -545,7 +544,7 @@ page_header(
 
     <!-- Pagination Controls -->
     <?php if ($pg['total_pages'] > 1): ?>
-        <div style="display:flex;justify-content:center;gap:6px;margin-top:20px;">
+        <div class="pv-pagination">
             <?php for ($i = 1; $i <= $pg['total_pages']; $i++): ?>
                 <a href="<?= e(url('payments/verification.php?' . http_build_query(array_merge($_GET, ['page' => $i])))) ?>"
                    class="btn <?= $i === $pg['page'] ? 'btn-primary' : 'btn-ghost' ?> btn-sm">
@@ -556,24 +555,6 @@ page_header(
     <?php endif; ?>
 </div>
 
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    var reasonSelect = document.getElementById('rejection_reason');
-    var customWrapper = document.getElementById('custom_reason_wrapper');
-    var customInput = document.getElementById('custom_rejection_reason');
-
-    if (reasonSelect && customWrapper && customInput) {
-        reasonSelect.addEventListener('change', function () {
-            if (this.value === 'other') {
-                customWrapper.style.display = 'block';
-                customInput.required = true;
-            } else {
-                customWrapper.style.display = 'none';
-                customInput.required = false;
-            }
-        });
-    }
-});
-</script>
+<script src="<?= e(asset('js/payments.js')) ?>"></script>
 
 <?php ui_footer(); ?>

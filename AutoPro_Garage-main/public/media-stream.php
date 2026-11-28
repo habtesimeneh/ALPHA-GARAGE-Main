@@ -51,6 +51,25 @@ if (!$realBase || !$realFile || !str_starts_with($realFile, $realBase) || !is_fi
     abort(404, 'Media asset not found.');
 }
 
+// Publication and authorization gate: anonymous visitors may only stream media
+// attached to a published gallery item. Staff previewing drafts must hold the
+// gallery permission, so unpublished or orphaned files never leak by URL alone.
+$fileColumn = $type === 'video' ? 'video_file' : 'thumbnail_file';
+$link = Database::one(
+    "SELECT id, is_published FROM videos WHERE {$fileColumn} = ? ORDER BY id DESC LIMIT 1",
+    [$safeName]
+);
+
+if (!$link) {
+    abort(404, 'Media asset not found.');
+}
+
+$isPublished = (int) $link['is_published'] === 1;
+if (!$isPublished) {
+    require_login();
+    require_permission('videos.view');
+}
+
 $fileSize = (int) filesize($realFile);
 $mimeType = $allowedMimes[$type][$ext];
 
@@ -60,8 +79,11 @@ while (ob_get_level()) {
 }
 
 header('X-Content-Type-Options: nosniff');
-header('Cache-Control: public, max-age=604800, immutable');
+header('X-Frame-Options: DENY');
+header('Referrer-Policy: no-referrer');
+header('Cache-Control: ' . ($isPublished ? 'public, max-age=604800, immutable' : 'private, no-store, max-age=0'));
 header('Content-Type: ' . $mimeType);
+header('Content-Disposition: inline; filename="' . $safeName . '"');
 header('Accept-Ranges: bytes');
 
 // Handle HTTP Range Requests (RFC 7233) for HTML5 video seeking

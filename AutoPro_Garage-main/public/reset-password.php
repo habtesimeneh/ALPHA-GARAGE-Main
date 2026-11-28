@@ -133,7 +133,7 @@ $sliderImages = [
         <!-- New Password -->
         <div class="luxury-field">
           <label class="luxury-label" for="password">
-            <span>New Password <span class="req">*</span></span>
+            <span>New Password <span class="req" aria-hidden="true">*</span><span class="sr-only"><?= e(t('(required)', '(required)')) ?></span></span>
           </label>
           <div class="luxury-input-wrapper">
             <input class="luxury-input has-toggle" id="password" name="password"
@@ -154,7 +154,7 @@ $sliderImages = [
         <!-- Confirm Password -->
         <div class="luxury-field">
           <label class="luxury-label" for="password_confirm">
-            <span>Confirm New Password <span class="req">*</span></span>
+            <span>Confirm New Password <span class="req" aria-hidden="true">*</span><span class="sr-only"><?= e(t('(required)', '(required)')) ?></span></span>
           </label>
           <div class="luxury-input-wrapper">
             <input class="luxury-input has-toggle" id="password_confirm" name="password_confirm"

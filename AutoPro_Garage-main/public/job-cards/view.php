@@ -34,7 +34,7 @@ if (can('jobs.edit') && ($isOpen || $j['status'] === 'Completed')) { $actions .=
 if ($j['invoice_id'] && can('invoices.view')) { $actions .= '<a class="btn btn-ghost" href="' . e(url('invoices/view.php?id=' . $j['invoice_id'])) . '">' . e(t('View Invoice', 'View Invoice')) . '</a>'; }
 elseif (!$j['invoice_id'] && in_array($j['status'], ['Completed', 'Delivered'], true) && can('invoices.create')) { $actions .= post_button(url('invoices/create.php'), ['job_id' => $id], t('Generate Invoice', 'Generate Invoice'), 'btn btn-primary'); }
 
-ui_header($j['job_number'], 'jobs');
+ui_header($j['job_number'], 'jobs', ['styles' => ['job-cards']]);
 page_header($j['job_number'], $j['customer_name'] . ' · ' . $j['plate_number'] . ' · ' . ($j['claim_ticket_number'] ? 'Ticket: ' . $j['claim_ticket_number'] : ''), $actions);
 ?>
 
@@ -55,28 +55,27 @@ $currentStageIdx = array_search($stage, $stageKeys, true);
 if ($currentStageIdx === false) { $currentStageIdx = 0; }
 if ($j['status'] === 'Delivered') { $currentStageIdx = 6; }
 ?>
-<div class="card" style="margin-bottom: 1.25rem; background: #FAFAFA; border: 1px solid var(--border);">
-  <div class="card-head" style="padding-bottom: 8px;">
-    <h3 style="font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--primary);">
-      <?= e(t('Workshop Workflow Lifecycle', 'Workshop Workflow Lifecycle')) ?> &bull; <span style="color: #C5A059;"><?= e(t($stages[$stage] ?? ucfirst($stage), $stages[$stage] ?? ucfirst($stage))) ?></span>
+<div class="card jv-wf-card">
+  <div class="card-head jv-wf-head">
+    <h3 class="jv-wf-title">
+      <?= e(t('Workshop Workflow Lifecycle', 'Workshop Workflow Lifecycle')) ?> &bull; <span class="jv-wf-stage-name"><?= e(t($stages[$stage] ?? ucfirst($stage), $stages[$stage] ?? ucfirst($stage))) ?></span>
     </h3>
     <div>
       <?php if (!empty($j['claim_ticket_number'])): ?>
-        <span class="badge" style="background: #0D281E; color: #C5A059; font-weight: 700; padding: 4px 8px;">
+        <span class="badge jv-ticket-badge">
           🎫 <?= e(t('Claim Ticket', 'Ticket')) ?>: <?= e($j['claim_ticket_number']) ?>
         </span>
       <?php endif; ?>
     </div>
   </div>
-  <div style="display: flex; gap: 4px; overflow-x: auto; padding: 6px 0;">
+  <div class="jv-stages">
     <?php foreach ($stages as $sk => $sLabel): 
       $idx = array_search($sk, $stageKeys, true);
       $isActive = ($idx === $currentStageIdx);
       $isDone = ($idx < $currentStageIdx);
-      $bg = $isActive ? '#0D281E' : ($isDone ? '#10B981' : '#E2E8F0');
-      $color = ($isActive || $isDone) ? '#FFFFFF' : '#64748B';
+      $stageClass = $isActive ? 'jv-stage-active' : ($isDone ? 'jv-stage-done' : 'jv-stage-pending');
     ?>
-      <div style="flex: 1; min-width: 110px; background: <?= $bg ?>; color: <?= $color ?>; padding: 6px 8px; border-radius: 4px; font-size: 0.75rem; text-align: center; font-weight: 600;">
+      <div class="jv-stage <?= $stageClass ?>">
         <?= $isDone ? '✓ ' : '' ?><?= e(t($sLabel, $sLabel)) ?>
       </div>
     <?php endforeach; ?>
@@ -85,11 +84,11 @@ if ($j['status'] === 'Delivered') { $currentStageIdx = 6; }
 
 <!-- ==================== WORKFLOW CONTEXTUAL ACTION BANNERS ==================== -->
 <?php if ($isOpen && ($user['mechanic_id'] === $j['mechanic_id'] || can('jobs.progress'))): ?>
-  <div class="card" style="background: #F0FDF4; border: 1px solid #86EFAC; margin-bottom: 1.25rem;">
-    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+  <div class="card jv-banner jv-banner-success">
+    <div class="jv-banner-row">
       <div>
-        <strong style="color: #166534; font-size: 1rem;">🔧 Step 6: Mechanic Repair Completion</strong>
-        <p class="muted small" style="margin: 2px 0 0 0;">All repairs, diagnostic notes, labor hours, and parts recorded? Mark completed to automatically notify reception via SMS.</p>
+        <strong class="jv-banner-title jv-text-green">🔧 Step 6: Mechanic Repair Completion</strong>
+        <p class="muted small jv-banner-desc">All repairs, diagnostic notes, labor hours, and parts recorded? Mark completed to automatically notify reception via SMS.</p>
       </div>
       <div>
         <?= post_button($act, ['do' => 'complete_work', 'id' => $id], t('✓ Complete Work & Notify Reception', '✓ Complete Work & Notify Reception'), 'btn btn-success', t('Confirm all work is complete and dispatch SMS notification to Reception?', 'Confirm all work is complete and dispatch SMS notification to Reception?')) ?>
@@ -99,11 +98,11 @@ if ($j['status'] === 'Delivered') { $currentStageIdx = 6; }
 <?php endif; ?>
 
 <?php if ($stage === 'work_completed'): ?>
-  <div class="card" style="background: #FFFBEB; border: 1px solid #FCD34D; margin-bottom: 1.25rem;">
-    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+  <div class="card jv-banner jv-banner-warning">
+    <div class="jv-banner-row">
       <div>
-        <strong style="color: #92400E; font-size: 1rem;">📋 Step 7: Receptionist Review &bull; Work Finished by Technician</strong>
-        <p class="muted small" style="margin: 2px 0 0 0;">Technician finished repairs on <?= e(fmt_datetime($j['work_completed_at'])) ?>. Forward this job to Finance for invoice &amp; payment clearance.</p>
+        <strong class="jv-banner-title jv-text-amber">📋 Step 7: Receptionist Review &bull; Work Finished by Technician</strong>
+        <p class="muted small jv-banner-desc">Technician finished repairs on <?= e(fmt_datetime($j['work_completed_at'])) ?>. Forward this job to Finance for invoice &amp; payment clearance.</p>
       </div>
       <div>
         <?= post_button($act, ['do' => 'send_to_finance', 'id' => $id], t('→ Send to Finance for Billing Clearance', '→ Send to Finance for Billing Clearance'), 'btn btn-warning', t('Forward completed job to Finance Manager?', 'Forward completed job to Finance Manager?')) ?>
@@ -113,11 +112,11 @@ if ($j['status'] === 'Delivered') { $currentStageIdx = 6; }
 <?php endif; ?>
 
 <?php if ($stage === 'pending_finance' && (can('jobs.finance_clear') || can('invoices.view') || $user['role_name'] === 'accountant' || $user['role_name'] === 'administrator')): ?>
-  <div class="card" style="background: #EFF6FF; border: 1px solid #93C5FD; margin-bottom: 1.25rem;">
-    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+  <div class="card jv-banner jv-banner-info">
+    <div class="jv-banner-row">
       <div>
-        <strong style="color: #1E40AF; font-size: 1rem;">💰 Step 8: Finance Manager Clearance Review</strong>
-        <p class="muted small" style="margin: 2px 0 0 0;">Review parts charge (<?= money(from_cents($partsTotal)) ?>), labor (<?= money($j['labor_cost']) ?>), VAT, and payment status before returning to reception.</p>
+        <strong class="jv-banner-title jv-text-blue">💰 Step 8: Finance Manager Clearance Review</strong>
+        <p class="muted small jv-banner-desc">Review parts charge (<?= money(from_cents($partsTotal)) ?>), labor (<?= money($j['labor_cost']) ?>), VAT, and payment status before returning to reception.</p>
       </div>
       <div>
         <?= post_button($act, ['do' => 'finance_clearance', 'id' => $id], t('✓ Verify & Issue Financial Clearance', '✓ Verify & Issue Financial Clearance'), 'btn btn-primary', t('Issue financial clearance and notify reception via SMS?', 'Issue financial clearance and notify reception via SMS?')) ?>
@@ -127,11 +126,11 @@ if ($j['status'] === 'Delivered') { $currentStageIdx = 6; }
 <?php endif; ?>
 
 <?php if ($stage === 'finance_cleared'): ?>
-  <div class="card" style="background: #F0FDF4; border: 1px solid #86EFAC; margin-bottom: 1.25rem;">
-    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+  <div class="card jv-banner jv-banner-success">
+    <div class="jv-banner-row">
       <div>
-        <strong style="color: #166534; font-size: 1rem;">📱 Step 9: Financial Review Complete &bull; Contact Customer</strong>
-        <p class="muted small" style="margin: 2px 0 0 0;">
+        <strong class="jv-banner-title jv-text-green">📱 Step 9: Financial Review Complete &bull; Contact Customer</strong>
+        <p class="muted small jv-banner-desc">
           Status: <span class="badge <?= $j['finance_status'] === 'Cleared' ? 'badge-success' : 'badge-warning' ?>"><?= e($j['finance_status']) ?></span> &bull;
           Outstanding Balance: <strong><?= money((string) $j['finance_balance']) ?></strong>.
           Dispatch SMS or call customer to collect vehicle.
@@ -145,36 +144,36 @@ if ($j['status'] === 'Delivered') { $currentStageIdx = 6; }
 <?php endif; ?>
 
 <?php if (in_array($stage, ['finance_cleared', 'customer_notified'], true)): ?>
-  <div class="card" style="border-top: 3px solid #0D281E; margin-bottom: 1.25rem;">
+  <div class="card jv-banner jv-banner-release">
     <div class="card-head">
       <h3>🔑 Steps 10 &amp; 11: Customer Arrival &bull; Claim Ticket Verification</h3>
-      <span class="badge" style="background: #0D281E; color: #C5A059; font-weight: 700;"><?= e(t('Claim Ticket', 'Claim Ticket')) ?>: <?= e($j['claim_ticket_number']) ?></span>
+      <span class="badge jv-ticket-badge"><?= e(t('Claim Ticket', 'Claim Ticket')) ?>: <?= e($j['claim_ticket_number']) ?></span>
     </div>
-    <div style="padding: 10px 0;">
+    <div class="jv-section-pad">
       <?php 
         $finBal = (float) ($j['finance_balance'] ?? 0);
         $isFinPaid = ($finBal <= 0.01 && $j['finance_status'] === 'Cleared');
       ?>
       <?php if (!$isFinPaid): ?>
-        <div class="callout" style="background: #FEF2F2; border-left: 4px solid #EF4444; padding: 12px; margin-bottom: 15px; color: #991B1B;">
+        <div class="callout jv-callout jv-callout-danger">
           <strong>⚠️ <?= e(t('UNPAID BALANCE DETECTED', 'UNPAID BALANCE DETECTED')) ?> (<?= money((string) $finBal) ?>):</strong><br>
           <?= e(t('Customer must settle payment with the Finance Manager / Cashier before vehicle release.', 'Customer must settle payment with the Finance Manager / Cashier before vehicle release.')) ?>
           <?php if ($j['invoice_id']): ?>
-            <a class="btn btn-danger btn-sm" style="margin-left: 10px;" href="<?= e(url('invoices/view.php?id=' . $j['invoice_id'])) ?>"><?= e(t('Process Payment in Finance', 'Process Payment in Finance')) ?></a>
+            <a class="btn btn-danger btn-sm jv-callout-btn" href="<?= e(url('invoices/view.php?id=' . $j['invoice_id'])) ?>"><?= e(t('Process Payment in Finance', 'Process Payment in Finance')) ?></a>
           <?php endif; ?>
         </div>
       <?php else: ?>
-        <div class="callout" style="background: #F0FDF4; border-left: 4px solid #10B981; padding: 12px; margin-bottom: 15px; color: #065F46;">
+        <div class="callout jv-callout jv-callout-success">
           <strong><?= e(t('FINANCIAL STATUS: FULLY SETTLED.', '✓ FINANCIAL STATUS: FULLY SETTLED.')) ?></strong> <?= e(t('All payments cleared. Verify customer\'s Claim Ticket to release vehicle.', 'All payments cleared. Verify customer\'s Claim Ticket to release vehicle.')) ?>
         </div>
       <?php endif; ?>
 
-      <form method="post" action="<?= e($act) ?>" class="inline-form" style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+      <form method="post" action="<?= e($act) ?>" class="inline-form jv-release-form">
         <?= csrf_field() ?>
         <input type="hidden" name="do" value="release_vehicle">
         <input type="hidden" name="id" value="<?= $id ?>">
-        <label for="claim_ticket_input" style="font-weight: 600;"><?= e(t('Customer Claim Ticket #:', 'Customer Claim Ticket #:')) ?></label>
-        <input type="text" id="claim_ticket_input" name="claim_ticket" class="input" style="max-width: 260px; font-family: monospace; font-weight: 700;" placeholder="e.g. TKT-20261124-0001" value="<?= e($j['claim_ticket_number']) ?>" required>
+        <label for="claim_ticket_input" class="jv-release-label"><?= e(t('Customer Claim Ticket #:', 'Customer Claim Ticket #:')) ?></label>
+        <input type="text" id="claim_ticket_input" name="claim_ticket" class="input jv-release-input" placeholder="e.g. TKT-20261124-0001" value="<?= e($j['claim_ticket_number']) ?>" required>
         <button class="btn btn-success" type="submit" <?= !$isFinPaid ? 'title="' . e(t('Payment required before release', 'Payment required before release')) . '"' : '' ?>>
           <?= e(t('🔑 Verify Ticket & Release Vehicle', '🔑 Verify Ticket & Release Vehicle')) ?>
         </button>
@@ -184,11 +183,11 @@ if ($j['status'] === 'Delivered') { $currentStageIdx = 6; }
 <?php endif; ?>
 
 <?php if ($stage === 'vehicle_released'): ?>
-  <div class="card" style="background: #FDF4FF; border: 1px solid #F0ABFC; margin-bottom: 1.25rem;">
-    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+  <div class="card jv-banner jv-banner-purple">
+    <div class="jv-banner-row">
       <div>
-        <strong style="color: #86198F; font-size: 1rem;">🏁 Steps 12 &amp; 13: Workshop Manager Final Delivery Sign-off</strong>
-        <p class="muted small" style="margin: 2px 0 0 0;">Customer has collected vehicle on <?= e(fmt_datetime($j['vehicle_released_at'])) ?> with verified Claim Ticket. Sign off to mark Delivered and dispatch thank-you SMS.</p>
+        <strong class="jv-banner-title jv-text-purple">🏁 Steps 12 &amp; 13: Workshop Manager Final Delivery Sign-off</strong>
+        <p class="muted small jv-banner-desc">Customer has collected vehicle on <?= e(fmt_datetime($j['vehicle_released_at'])) ?> with verified Claim Ticket. Sign off to mark Delivered and dispatch thank-you SMS.</p>
       </div>
       <div>
         <?= post_button($act, ['do' => 'manager_deliver', 'id' => $id], t('🏁 Sign Off & Mark Delivered', '🏁 Sign Off & Mark Delivered'), 'btn btn-primary', t('Finalize delivery sign-off for this vehicle?', 'Finalize delivery sign-off for this vehicle?')) ?>

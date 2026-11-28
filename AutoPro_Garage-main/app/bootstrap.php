@@ -13,7 +13,17 @@ require_once APP_ROOT . '/app/helpers/functions.php';
 /* ---- error handling: never leak internals to the browser ---- */
 ini_set('display_errors', $config['debug'] ? '1' : '0');
 ini_set('log_errors', '1');
-ini_set('error_log', storage_path('logs/php-error.log'));
+$logDir = storage_path('logs');
+if (!is_dir($logDir)) {
+    @mkdir($logDir, 0700, true);
+}
+@chmod($logDir, 0700);
+$phpErrorLog = $logDir . '/php-error.log';
+if (!file_exists($phpErrorLog)) {
+    @touch($phpErrorLog);
+}
+@chmod($phpErrorLog, 0600);
+ini_set('error_log', $phpErrorLog);
 error_reporting(E_ALL);
 
 set_exception_handler(function (Throwable $e): void {
@@ -41,7 +51,7 @@ header('X-Frame-Options: DENY');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: same-origin');
 header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
-header("Content-Security-Policy: default-src 'self'; img-src 'self' data: https://images.unsplash.com https://img.youtube.com https://i.ytimg.com; media-src 'self' data: blob:; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com; style-src 'self'; script-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'");
+header("Content-Security-Policy: default-src 'self'; img-src 'self' data: https://images.unsplash.com https://img.youtube.com https://i.ytimg.com; media-src 'self' data: blob:; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com; style-src 'self'; script-src 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'");
 header('Cache-Control: no-store, max-age=0');
 
 /* ---- hardened session ---- */

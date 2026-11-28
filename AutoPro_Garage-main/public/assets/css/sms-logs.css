@@ -1,0 +1,30 @@
+/* ==========================================================================
+   sms-logs.css — SMS dispatch audit log page
+   ========================================================================== */
+
+.sms-kpi-row { margin-bottom: 1.25rem; }
+.sms-kpi-label { font-size: 0.85rem; text-transform: uppercase; color: var(--text-secondary); font-weight: 600; }
+.sms-kpi-value { font-size: 1.8rem; font-weight: 800; font-family: monospace; }
+.sms-kpi-value-green { color: var(--ok-text); }
+.sms-kpi-value-gold { color: var(--gold-text); }
+
+.sms-gateway-card { border: 1px solid var(--gold-text); background: var(--card-bg); }
+.sms-gateway-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+.sms-gateway-title { margin: 0; color: var(--gold-text); display: flex; align-items: center; gap: 8px; }
+.sms-badge-lg { font-size: 0.8rem; }
+.sms-gateway-grid { gap: 20px; }
+.sms-panel { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 8px; padding: 16px; }
+.sms-panel-title { margin: 0 0 10px 0; color: var(--text-primary); }
+.sms-field { margin-bottom: 12px; }
+.sms-grid-2 { margin-bottom: 12px; }
+
+.sms-empty-alert { margin-bottom: 1.25rem; display: flex; align-items: flex-start; gap: 12px; }
+.sms-alert-icon { font-size: 1.4rem; line-height: 1; }
+.sms-alert-text { line-height: 1.4; display: inline-block; margin-top: 2px; }
+
+.sms-nowrap { white-space: nowrap; }
+.sms-role-badge { text-transform: capitalize; }
+.sms-event-badge { background: #0D281E; color: #C5A059; font-size: 0.75rem; }
+.sms-message { max-width: 380px; }
+.sms-message-text { font-size: 0.85rem; line-height: 1.4; color: var(--text-secondary); }
+.sms-spool-badge { background: var(--neutral-bg); color: var(--neutral); border: 1px solid var(--neutral-border); }

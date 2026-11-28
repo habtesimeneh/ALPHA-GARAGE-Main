@@ -91,6 +91,8 @@ $whitelistFiles = [
 $blacklistedPatterns = [
     '#^tests/#',
     '#^app/services/DemoSeeder\.php$#',
+    '#^database/database-demo\.sql$#',
+    '#^database/(recover_admin|verify_auth_database)\.php$#',
     '#^storage/backups/#',
     '#^storage/logs/.*\.log$#',
     '#^storage/uploads/.*(?<!\.htaccess|\.gitkeep)$#',
@@ -268,6 +270,11 @@ if (!is_dir($packageDir . '/docs/deployment') || !file_exists($packageDir . '/do
 // Assert DemoSeeder.php is NOT present
 if (file_exists($packageDir . '/app/services/DemoSeeder.php')) {
     throw new RuntimeException("FATAL: DemoSeeder.php was packaged! Blacklist failed.");
+}
+
+// Assert demo data SQL is NOT present (ACC-01)
+if (file_exists($packageDir . '/database/database-demo.sql')) {
+    throw new RuntimeException("FATAL: database-demo.sql was packaged! Blacklist failed.");
 }
 
 // Assert no internal security reports or phase docs leaked into package (FIND-20-03)

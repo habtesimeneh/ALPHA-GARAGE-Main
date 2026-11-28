@@ -40,7 +40,7 @@ $totalTransactionsPeriod = array_sum(array_column($byProvider, 'total_count'));
 $stats = ManualPaymentService::getSummaryStats();
 $pendingBadge = ManualPaymentService::getPendingCount();
 
-ui_header('Payment Reports', 'payments');
+ui_header('Payment Reports', 'payments', ['styles' => ['payments']]);
 page_header(
     t('Payment Collection & Provider Reports', 'የክፍያ አሰባሰብ እና የአቅራቢዎች ሪፖርት'),
     t('Audited financial breakdown of collections by Ethiopian bank, Telebirr, and cash settlements',
@@ -49,15 +49,15 @@ page_header(
 ?>
 
 <!-- Payment Sub-Navigation -->
-<div class="tabs mb2" style="display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--border-color,#334155);padding-bottom:12px;margin-bottom:24px;">
+<div class="tabs pm-subnav">
     <a href="<?= e(url('payments/')) ?>" class="btn btn-ghost btn-sm">
         <?= e(t('Payment History', 'የክፍያ ታሪክ')) ?>
     </a>
     <?php if (can('payments.verify')): ?>
-    <a href="<?= e(url('payments/verification.php')) ?>" class="btn btn-ghost btn-sm" style="position:relative;">
+    <a href="<?= e(url('payments/verification.php')) ?>" class="btn btn-ghost btn-sm">
         <?= e(t('Verification Queue', 'የማረጋገጫ ረድፍ')) ?>
         <?php if ($pendingBadge > 0): ?>
-            <span style="background:#EF4444;color:#fff;font-size:0.75rem;font-weight:700;padding:2px 7px;border-radius:9999px;margin-left:6px;"><?= $pendingBadge ?></span>
+            <span class="pm-count-badge"><?= $pendingBadge ?></span>
         <?php endif; ?>
     </a>
     <?php endif; ?>
@@ -87,38 +87,38 @@ page_header(
         <input class="input" type="date" id="to" name="to" value="<?= e($to) ?>">
     </div>
     <button class="btn btn-primary" type="submit"><?= e(t('Apply Filter', 'አጣራ')) ?></button>
-    <a href="<?= e(url('payments/reports.php?export=csv&from=' . urlencode($from) . '&to=' . urlencode($to))) ?>" class="btn btn-outline" style="border-color:var(--gold,#D4AF37);color:var(--gold,#D4AF37);">
+    <a href="<?= e(url('payments/reports.php?export=csv&from=' . urlencode($from) . '&to=' . urlencode($to))) ?>" class="btn btn-outline rpt-export">
         📥 <?= e(t('Export CSV', 'በሲኤስቪ አውርድ')) ?>
     </a>
 </form>
 
 <!-- Period KPI Cards -->
-<div class="stats mb3" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;">
-    <div class="stat green" style="background:var(--card-bg,#1E293B);">
-        <div class="label" style="color:#10B981;font-weight:600;"><?= e(t('Verified Collections (Period)', 'የተረጋገጠ አሰባሰብ (በተመረጠው ጊዜ)')) ?></div>
-        <div class="value" style="font-size:1.75rem;"><?= e(money($totalCollectedPeriod)) ?></div>
+<div class="stats mb3 rpt-stats">
+    <div class="stat green rpt-stat">
+        <div class="label rpt-stat-label rpt-label-green"><?= e(t('Verified Collections (Period)', 'የተረጋገጠ አሰባሰብ (በተመረጠው ጊዜ)')) ?></div>
+        <div class="value"><?= e(money($totalCollectedPeriod)) ?></div>
         <div class="muted small"><?= (int)$totalTransactionsPeriod ?> <?= e(t('verified payments', 'የተረጋገጡ ክፍያዎች')) ?></div>
     </div>
-    <div class="stat" style="border-left:4px solid #F59E0B;background:var(--card-bg,#1E293B);">
-        <div class="label" style="color:#F59E0B;font-weight:600;"><?= e(t('Pending in Queue', 'በማረጋገጫ ላይ ያለ')) ?></div>
-        <div class="value" style="font-size:1.75rem;"><?= e(money($stats['pending_amount'])) ?></div>
+    <div class="stat rpt-stat rpt-stat-pending">
+        <div class="label rpt-stat-label rpt-label-amber"><?= e(t('Pending in Queue', 'በማረጋገጫ ላይ ያለ')) ?></div>
+        <div class="value"><?= e(money($stats['pending_amount'])) ?></div>
         <div class="muted small"><?= (int)$stats['pending_count'] ?> <?= e(t('submissions awaiting review', 'ግምገማ የሚጠብቁ')) ?></div>
     </div>
-    <div class="stat" style="border-left:4px solid #3B82F6;background:var(--card-bg,#1E293B);">
-        <div class="label" style="color:#3B82F6;font-weight:600;"><?= e(t('Active Payment Providers', 'ንቁ የክፍያ አቅራቢዎች')) ?></div>
-        <div class="value" style="font-size:1.75rem;"><?= count(ManualPaymentService::getActiveMethods()) ?></div>
+    <div class="stat rpt-stat rpt-stat-active">
+        <div class="label rpt-stat-label rpt-label-blue"><?= e(t('Active Payment Providers', 'ንቁ የክፍያ አቅራቢዎች')) ?></div>
+        <div class="value"><?= count(ManualPaymentService::getActiveMethods()) ?></div>
         <div class="muted small"><?= e(t('Ethiopian banks & mobile channels', 'የኢትዮጵያ ባንኮችና ሞባይል ክፍያዎች')) ?></div>
     </div>
-    <div class="stat" style="border-left:4px solid #EF4444;background:var(--card-bg,#1E293B);">
-        <div class="label" style="color:#EF4444;font-weight:600;"><?= e(t('Total Rejections Recorded', 'ውድቅ የተደረጉ ድምር')) ?></div>
-        <div class="value" style="font-size:1.75rem;"><?= (int)$stats['rejected_count'] ?></div>
+    <div class="stat rpt-stat rpt-stat-rejected">
+        <div class="label rpt-stat-label rpt-label-red"><?= e(t('Total Rejections Recorded', 'ውድቅ የተደረጉ ድምር')) ?></div>
+        <div class="value"><?= (int)$stats['rejected_count'] ?></div>
         <div class="muted small"><?= e(t('Audited discrepancies', 'የተመዘገቡ ስህተቶች')) ?></div>
     </div>
 </div>
 
 <!-- Collections Breakdown Table & Share Bars -->
 <div class="card">
-    <h3 style="margin-top:0;margin-bottom:16px;"><?= e(t('Collections Breakdown by Provider & Bank', 'የክፍያ አሰባሰብ ዝርዝር በባንክ እና በአቅራቢ')) ?></h3>
+    <h3 class="rpt-card-title"><?= e(t('Collections Breakdown by Provider & Bank', 'የክፍያ አሰባሰብ ዝርዝር በባንክ እና በአቅራቢ')) ?></h3>
     <div class="table-wrap">
         <table class="table stack">
             <thead>
@@ -127,7 +127,7 @@ page_header(
                     <th><?= e(t('Channel Type', 'የቻናል አይነት')) ?></th>
                     <th class="num"><?= e(t('Transactions', 'የክፍያ ብዛት')) ?></th>
                     <th class="num"><?= e(t('Total Collected', 'የተሰበሰበ ድምር')) ?></th>
-                    <th style="width:28%;"><?= e(t('Volume Share (%)', 'የገበያ ድርሻ (%)')) ?></th>
+                    <th class="rpt-share-col"><?= e(t('Volume Share (%)', 'የገበያ ድርሻ (%)')) ?></th>
                 </tr>
             </thead>
             <tbody>
@@ -143,21 +143,21 @@ page_header(
                     <td>
                         <?php
                         $badges = [
-                            'bank' => '<span class="badge" style="background:rgba(37,99,235,0.15);color:#3B82F6;border:1px solid rgba(37,99,235,0.3);">' . e(t('Bank Transfer', 'የባንክ ዝውውር')) . '</span>',
-                            'mobile_money' => '<span class="badge" style="background:rgba(16,185,129,0.15);color:#10B981;border:1px solid rgba(16,185,129,0.3);">' . e(t('Mobile Wallet', 'ሞባይል ዋሌት')) . '</span>',
-                            'cash' => '<span class="badge" style="background:rgba(217,119,6,0.15);color:#F59E0B;border:1px solid rgba(217,119,6,0.3);">' . e(t('Cash Desk', 'ጥሬ ገንዘብ')) . '</span>',
+                            'bank' => '<span class="badge pm-type-badge pm-type-bank">' . e(t('Bank Transfer', 'የባንክ ዝውውር')) . '</span>',
+                            'mobile_money' => '<span class="badge pm-type-badge pm-type-mobile">' . e(t('Mobile Wallet', 'ሞባይል ዋሌት')) . '</span>',
+                            'cash' => '<span class="badge pm-type-badge pm-type-cash">' . e(t('Cash Desk', 'ጥሬ ገንዘብ')) . '</span>',
                         ];
                         echo $badges[$row['type']] ?? '<span class="badge">' . e($row['type']) . '</span>';
                         ?>
                     </td>
                     <td class="num"><strong><?= (int)$row['total_count'] ?></strong></td>
-                    <td class="num"><strong style="color:#10B981;"><?= e(money($row['total_amount'])) ?></strong></td>
+                    <td class="num"><strong class="rpt-label-green"><?= e(money($row['total_amount'])) ?></strong></td>
                     <td>
-                        <div style="display:flex;align-items:center;gap:10px;">
-                            <div style="flex-grow:1;height:10px;background:rgba(255,255,255,0.08);border-radius:9999px;overflow:hidden;">
-                                <div style="height:100%;width:<?= $pct ?>%;background:linear-gradient(90deg,#10B981,#D4AF37);border-radius:9999px;"></div>
+                        <div class="rpt-share">
+                            <div class="rpt-bar">
+                                <div class="rpt-bar-fill" data-pct="<?= e((string) $pct) ?>"></div>
                             </div>
-                            <span class="small mono" style="min-width:45px;text-align:right;"><?= $pct ?>%</span>
+                            <span class="small mono rpt-pct"><?= $pct ?>%</span>
                         </div>
                     </td>
                 </tr>
@@ -167,15 +167,17 @@ page_header(
                 <?php endif; ?>
             </tbody>
             <tfoot>
-                <tr style="font-weight:700;border-top:2px solid var(--border-color,#334155);">
+                <tr class="rpt-total-row">
                     <td colspan="2"><?= e(t('Total Collections (Filtered Period)', 'ጠቅላላ የተሰበሰበ (በተመረጠው ጊዜ)')) ?></td>
                     <td class="num"><?= (int)$totalTransactionsPeriod ?></td>
-                    <td class="num" style="color:#10B981;font-size:1.15rem;"><?= e(money($totalCollectedPeriod)) ?></td>
+                    <td class="num rpt-total-amount"><?= e(money($totalCollectedPeriod)) ?></td>
                     <td>100.0%</td>
                 </tr>
             </tfoot>
         </table>
     </div>
 </div>
+
+<script src="<?= e(asset('js/payments.js')) ?>"></script>
 
 <?php ui_footer(); ?>

@@ -1,0 +1,44 @@
+/* ==========================================================================
+   job-cards.css — job card workflow lifecycle, banners, and release form
+   ========================================================================== */
+
+/* Workflow lifecycle card */
+.jv-wf-card { margin-bottom: 1.25rem; background: #FAFAFA; border: 1px solid var(--border); }
+.jv-wf-head { padding-bottom: 8px; }
+.jv-wf-head .jv-wf-title { font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-primary); }
+.jv-wf-stage-name { color: var(--gold-text); }
+.jv-ticket-badge { background: #0D281E; color: #C5A059; font-weight: 700; padding: 4px 8px; }
+
+.jv-stages { display: flex; gap: 4px; overflow-x: auto; padding: 6px 0; }
+.jv-stage { flex: 1; min-width: 110px; padding: 6px 8px; border-radius: 4px; font-size: 0.75rem; text-align: center; font-weight: 600; }
+.jv-stage-pending { background: #E2E8F0; color: #475569; }
+.jv-stage-active { background: #0D281E; color: #FFFFFF; }
+.jv-stage-done { background: #047857; color: #FFFFFF; }
+
+/* Contextual workflow banners */
+.jv-banner { margin-bottom: 1.25rem; }
+.jv-banner-success { background: #F0FDF4; border: 1px solid #86EFAC; }
+.jv-banner-warning { background: #FFFBEB; border: 1px solid #FCD34D; }
+.jv-banner-info { background: #EFF6FF; border: 1px solid #93C5FD; }
+.jv-banner-purple { background: #FDF4FF; border: 1px solid #F0ABFC; }
+.jv-banner-release { border-top: 3px solid #0D281E; }
+
+.jv-banner-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+.jv-banner-title { font-size: 1rem; }
+.jv-text-green { color: var(--ok-text); }
+.jv-text-amber { color: var(--warn-text); }
+.jv-text-blue { color: var(--blue-text); }
+.jv-text-purple { color: var(--purple-text); }
+.jv-banner-desc { margin: 2px 0 0 0; }
+.jv-section-pad { padding: 10px 0; }
+
+/* Financial / ticket callouts */
+.jv-callout { padding: 12px; margin-bottom: 15px; }
+.jv-callout-danger { background: #FEF2F2; border-left: 4px solid #EF4444; color: #991B1B; }
+.jv-callout-success { background: #F0FDF4; border-left: 4px solid #10B981; color: #065F46; }
+.jv-callout-btn { margin-left: 10px; }
+
+/* Claim ticket release form */
+.jv-release-form { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.jv-release-label { font-weight: 600; }
+.jv-release-input { max-width: 260px; font-family: monospace; font-weight: 700; }

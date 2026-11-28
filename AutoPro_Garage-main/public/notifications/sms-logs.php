@@ -63,21 +63,21 @@ $logs = Database::all($sql, $params);
 $totalSent = (int) Database::value('SELECT COUNT(*) FROM sms_logs WHERE status = "sent"');
 $totalEvents = (int) Database::value('SELECT COUNT(DISTINCT event_type) FROM sms_logs');
 
-ui_header('SMS Notification Audit Logs', 'notifications');
+ui_header('SMS Notification Audit Logs', 'notifications', ['styles' => ['sms-logs']]);
 page_header(
     'SMS Notification Dispatch Audit',
     'Real-time mobile phone SMS dispatch ledger tracking all customer and staff operational workflow alerts'
 );
 ?>
 
-<div class="grid grid-2" style="margin-bottom: 1.25rem;">
+<div class="grid grid-2 sms-kpi-row">
   <div class="card card-flat">
-    <div style="font-size: 0.85rem; text-transform: uppercase; color: #64748B; font-weight: 600;"><?= e(t('Total SMS Dispatches', 'Total SMS Dispatches')) ?></div>
-    <div style="font-size: 1.8rem; font-weight: 800; color: #0D281E; font-family: monospace;"><?= number_format($totalSent) ?></div>
+    <div class="sms-kpi-label"><?= e(t('Total SMS Dispatches', 'Total SMS Dispatches')) ?></div>
+    <div class="sms-kpi-value sms-kpi-value-green"><?= number_format($totalSent) ?></div>
   </div>
   <div class="card card-flat">
-    <div style="font-size: 0.85rem; text-transform: uppercase; color: #64748B; font-weight: 600;"><?= e(t('Workflow Event Types', 'Workflow Event Types')) ?></div>
-    <div style="font-size: 1.8rem; font-weight: 800; color: #C5A059; font-family: monospace;"><?= number_format($totalEvents) ?> <?= e(t('Events', 'Events')) ?></div>
+    <div class="sms-kpi-label"><?= e(t('Workflow Event Types', 'Workflow Event Types')) ?></div>
+    <div class="sms-kpi-value sms-kpi-value-gold"><?= number_format($totalEvents) ?> <?= e(t('Events', 'Events')) ?></div>
   </div>
 </div>
 
@@ -88,10 +88,10 @@ $currentSender = Setting::get('sms_sender_id', '');
 $currentAndroidUrl = Setting::get('sms_gateway_url', '');
 ?>
 <!-- Gateway Configuration & Live Test Panel -->
-<div class="card mb3" style="border: 1px solid rgba(212,175,55,0.3); background: var(--card-bg, #1E293B);">
-  <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
+<div class="card mb3 sms-gateway-card">
+  <div class="sms-gateway-head">
     <div>
-      <h3 style="margin: 0; color: var(--gold, #D4AF37); display: flex; align-items: center; gap: 8px;">
+      <h3 class="sms-gateway-title">
         <span>📱</span> <?= e(t('SMS Gateway Setup & Live Testing', 'የኤስኤምኤስ ጌትዌይ ማዋቀሪያ እና የቀጥታ ሙከራ')) ?>
       </h3>
       <span class="muted small">
@@ -100,28 +100,28 @@ $currentAndroidUrl = Setting::get('sms_gateway_url', '');
       </span>
     </div>
     <div>
-      <span class="badge badge-active" style="font-size: 0.8rem;">
+      <span class="badge badge-active sms-badge-lg">
         <?= e(t('Current Gateway: ', 'የአሁኑ ጌትዌይ: ')) ?> <strong><?= e(strtoupper($currentProvider)) ?></strong>
       </span>
     </div>
   </div>
 
-  <div class="grid-2" style="gap: 20px;">
+  <div class="grid-2 sms-gateway-grid">
     <!-- Live Test SMS Form -->
-    <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 16px;">
-      <h4 style="margin: 0 0 10px 0; color: #fff;">
+    <div class="sms-panel">
+      <h4 class="sms-panel-title">
         <?= e(t('Send Live Test SMS', 'የቀጥታ የሙከራ ኤስኤምኤስ ይላኩ')) ?>
       </h4>
       <form method="post" action="<?= e(url('notifications/sms-logs.php')) ?>" data-validate novalidate>
         <?= csrf_field() ?>
         <input type="hidden" name="action" value="send_test">
-        <div class="field" style="margin-bottom: 12px;">
+        <div class="field sms-field">
           <label for="test_phone"><?= e(t('Recipient Mobile Phone Number', 'የተቀባይ ስልክ ቁጥር')) ?> *</label>
           <input class="input" type="text" id="test_phone" name="test_phone" required
                  placeholder="e.g. +251911223344 or 0911223344"
                  value="<?= e(Setting::get('garage_phone', '+251911000000')) ?>">
         </div>
-        <div class="field" style="margin-bottom: 12px;">
+        <div class="field sms-field">
           <label for="test_message"><?= e(t('Test SMS Message Content', 'የመልእክቱ ይዘት')) ?></label>
           <input class="input" type="text" id="test_message" name="test_message"
                  value="Alpha Garage: Dear Customer, your vehicle repair status is updated. Tel: +251 911 000 000">
@@ -134,14 +134,14 @@ $currentAndroidUrl = Setting::get('sms_gateway_url', '');
 
     <!-- Gateway Settings Form -->
     <?php if (can('settings.manage')): ?>
-    <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 16px;">
-      <h4 style="margin: 0 0 10px 0; color: #fff;">
+    <div class="sms-panel">
+      <h4 class="sms-panel-title">
         <?= e(t('Configure SMS Gateway Provider', 'የኤስኤምኤስ አቅራቢ ያዋቅሩ')) ?>
       </h4>
       <form method="post" action="<?= e(url('notifications/sms-logs.php')) ?>" data-validate novalidate>
         <?= csrf_field() ?>
         <input type="hidden" name="action" value="save_gateway">
-        <div class="field" style="margin-bottom: 12px;">
+        <div class="field sms-field">
           <label for="sms_gateway_provider"><?= e(t('Gateway Provider', 'የጌትዌይ አቅራቢ')) ?></label>
           <select class="input" id="sms_gateway_provider" name="sms_gateway_provider">
             <option value="local_spool" <?= $currentProvider === 'local_spool' ? 'selected' : '' ?>>
@@ -158,12 +158,12 @@ $currentAndroidUrl = Setting::get('sms_gateway_url', '');
             </option>
           </select>
         </div>
-        <div class="field" style="margin-bottom: 12px;">
+        <div class="field sms-field">
           <label for="sms_api_key"><?= e(t('API Token / Key (for AfroMessage / Africa\'s Talking)', 'የ API ቁልፍ / ቶከን')) ?></label>
           <input class="input" type="text" id="sms_api_key" name="sms_api_key"
                  value="<?= e($currentApiKey) ?>" placeholder="Paste your API token from afromessage.com...">
         </div>
-        <div class="grid-2" style="gap: 10px; margin-bottom: 12px;">
+        <div class="grid-2 sms-grid-2">
           <div class="field">
             <label for="sms_sender_id"><?= e(t('Sender ID / Name', 'የላኪ ስም (Sender Name)')) ?></label>
             <input class="input" type="text" id="sms_sender_id" name="sms_sender_id"
@@ -225,11 +225,11 @@ $currentAndroidUrl = Setting::get('sms_gateway_url', '');
 </div>
 
 <?php if ($currentProvider === 'local_spool'): ?>
-<div class="alert alert-info" style="margin-bottom:1.25rem;display:flex;align-items:flex-start;gap:12px;">
-  <span style="font-size:1.4rem;line-height:1;">ℹ️</span>
+<div class="alert alert-info sms-empty-alert">
+  <span class="sms-alert-icon">ℹ️</span>
   <div>
     <strong><?= e(t('Notice: Local Spool Mode Active (Simulation Mode)', 'ማስታወሻ: የውስጥ የሙከራ ሁነታ (Local Spool Mode) በርቷል')) ?></strong><br>
-    <span class="small" style="line-height:1.4;display:inline-block;margin-top:2px;">
+    <span class="small sms-alert-text">
       <?= e(t('The system is successfully generating and auditing all workflow SMS messages. Because your computer does not have a physical SIM card, delivery to a real hand-held phone requires connecting Method 2 (Android Phone SMS Gateway) or AfroMessage API.',
              'ሲስተሙ የሁሉንም የስራ ፍሰቶች SMS መልእክቶች በትክክል እያዘጋጀ በዳታቤዝ እና በፋይል ላይ ይመዘግባል። ኮምፒውተርዎ የሲም ካርድ መክተቻ ስለሌለው፣ መልእክቱ በቀጥታ በእጅ ወደሚያዝ እውነተኛ ስልክ እንዲደርስ እርስዎ የመረጡትን Method 2 (አንድሮይድ ስልክ ጌትዌይ) ወይም የአፍሮሜሴጅ API ማገናኘት ያስፈልጋል።')) ?>
     </span>
@@ -255,7 +255,7 @@ $currentAndroidUrl = Setting::get('sms_gateway_url', '');
         <tr><td colspan="7" class="empty"><?= e(t('No SMS dispatches logged yet.', 'No SMS dispatches logged yet.')) ?></td></tr>
       <?php else: foreach ($logs as $l): ?>
         <tr>
-          <td class="small" style="white-space: nowrap;">
+          <td class="small sms-nowrap">
             <strong><?= fmt_date($l['created_at']) ?></strong><br>
             <span class="muted"><?= e(date('H:i:s', strtotime($l['created_at']))) ?></span>
           </td>
@@ -264,15 +264,15 @@ $currentAndroidUrl = Setting::get('sms_gateway_url', '');
             <?php if (!empty($l['recipient_name'])): ?><br><small class="muted"><?= e($l['recipient_name']) ?></small><?php endif; ?>
           </td>
           <td>
-            <span class="badge" style="text-transform: capitalize;"><?= e($l['recipient_role'] ?: 'Customer') ?></span>
+            <span class="badge sms-role-badge"><?= e($l['recipient_role'] ?: 'Customer') ?></span>
           </td>
           <td>
-            <span class="badge" style="background:#0D281E;color:#C5A059;font-size:0.75rem;">
+            <span class="badge sms-event-badge">
               <?= e(str_replace('_', ' ', $l['event_type'])) ?>
             </span>
           </td>
-          <td style="max-width: 380px;">
-            <div style="font-size: 0.85rem; line-height: 1.4; color: #334155;">
+          <td class="sms-message">
+            <div class="sms-message-text">
               <?= e($l['message']) ?>
             </div>
           </td>
@@ -287,7 +287,7 @@ $currentAndroidUrl = Setting::get('sms_gateway_url', '');
           </td>
           <td>
             <?php if (($l['gateway'] ?? 'local_spool') === 'local_spool'): ?>
-              <span class="badge" style="background:rgba(100,116,139,0.15);color:#94A3B8;border:1px solid rgba(100,116,139,0.3);" title="Local Spool: Logged in system. Real cellular gateway (Android Phone or AfroMessage) required to deliver to handset.">
+              <span class="badge sms-spool-badge" title="Local Spool: Logged in system. Real cellular gateway (Android Phone or AfroMessage) required to deliver to handset.">
                 <?= e(t('Spool (Local Test)', 'የውስጥ ስፑል (ሙከራ)')) ?>
               </span>
             <?php elseif ($l['status'] === 'delivered'): ?>

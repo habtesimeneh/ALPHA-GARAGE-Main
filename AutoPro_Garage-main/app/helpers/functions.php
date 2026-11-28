@@ -122,6 +122,28 @@ function user_agent(): string
     return mb_substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 255);
 }
 
+/** Mask an e-mail address for operational logs while retaining enough context to debug delivery. */
+function mask_email(string $email): string
+{
+    $email = trim($email);
+    $at = strpos($email, '@');
+    if ($at === false || $at < 1) {
+        return '[redacted-email]';
+    }
+    $visible = max(1, min(2, $at));
+    return substr($email, 0, $visible) . str_repeat('*', max(2, $at - $visible)) . substr($email, $at);
+}
+
+/** Mask all but the last four digits of a phone number for spool and application logs. */
+function mask_phone(string $phone): string
+{
+    $digits = preg_replace('/\D+/', '', $phone) ?? '';
+    if ($digits === '') {
+        return '[redacted-phone]';
+    }
+    return str_repeat('*', max(0, strlen($digits) - 4)) . substr($digits, -4);
+}
+
 /* ---------------------------------------------------------------- flash / csrf */
 function flash(string $type, string $message): void
 {
@@ -296,9 +318,12 @@ function app_log(string $message): void
 {
     $dir = storage_path('logs');
     if (!is_dir($dir)) {
-        @mkdir($dir, 0775, true);
+        @mkdir($dir, 0700, true);
     }
-    @file_put_contents($dir . '/app.log', '[' . date('Y-m-d H:i:s') . '] ' . $message . PHP_EOL, FILE_APPEND | LOCK_EX);
+    @chmod($dir, 0700);
+    $file = $dir . '/app.log';
+    @file_put_contents($file, '[' . date('Y-m-d H:i:s') . '] ' . $message . PHP_EOL, FILE_APPEND | LOCK_EX);
+    @chmod($file, 0600);
 }
 
 /* ---------------------------------------------------------------- input / validation */

@@ -16,19 +16,19 @@ $base = 'FROM payments p JOIN invoices i ON i.id = p.invoice_id JOIN customers c
 $pg = paginate((int) Database::value("SELECT COUNT(*) $base WHERE $w", $params), $GLOBALS['config']['per_page'], get_int('page') ?: 1);
 $rows = Database::all("SELECT p.*, i.invoice_number, c.full_name AS customer, u.full_name AS by_name $base WHERE $w ORDER BY p.id DESC LIMIT {$pg['per_page']} OFFSET {$pg['offset']}", $params);
 $net = Database::value("SELECT COALESCE(SUM(CASE WHEN p.kind='payment' THEN p.amount ELSE -p.amount END),0) $base WHERE $w", $params);
-ui_header('Payments', 'payments');
+ui_header('Payments', 'payments', ['styles' => ['payments']]);
 page_header('Payments', 'Payment and refund history (records are immutable)');
 $pendingBadge = ManualPaymentService::getPendingCount();
 ?>
-<div class="tabs mb2" style="display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--border-color,#334155);padding-bottom:12px;margin-bottom:24px;">
+<div class="tabs pm-subnav">
     <a href="<?= e(url('payments/')) ?>" class="btn btn-primary btn-sm">
         <?= e(t('Payment History', 'የክፍያ ታሪክ')) ?>
     </a>
     <?php if (can('payments.verify')): ?>
-    <a href="<?= e(url('payments/verification.php')) ?>" class="btn btn-ghost btn-sm" style="position:relative;">
+    <a href="<?= e(url('payments/verification.php')) ?>" class="btn btn-ghost btn-sm">
         <?= e(t('Verification Queue', 'የማረጋገጫ ረድፍ')) ?>
         <?php if ($pendingBadge > 0): ?>
-            <span style="background:#EF4444;color:#fff;font-size:0.75rem;font-weight:700;padding:2px 7px;border-radius:9999px;margin-left:6px;"><?= $pendingBadge ?></span>
+            <span class="pm-count-badge"><?= $pendingBadge ?></span>
         <?php endif; ?>
     </a>
     <?php endif; ?>

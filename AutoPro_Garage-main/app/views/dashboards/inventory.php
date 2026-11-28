@@ -155,7 +155,7 @@ ui_header('Inventory & Supply Dashboard', 'dashboard');
   </div>
   <div class="page-actions">
     <a class="btn btn-back-home btn-interactive" href="<?= e(url('index.php')) ?>" title="Back to public homepage">
-      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="vertical-align:text-bottom;margin-right:4px;"><path fill="currentColor" d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" class="icon-inline"><path fill="currentColor" d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
       <?= e(t('Back to Home', 'Back to Home')) ?>
     </a>
     <button class="btn btn-ghost theme-toggle dashboard-theme-toggle btn-interactive" type="button" aria-label="Switch theme" title="Switch theme"><span aria-hidden="true">◐</span><span class="theme-toggle-label"><?= e(t('Theme', 'Theme')) ?></span></button>
@@ -205,7 +205,7 @@ ui_header('Inventory & Supply Dashboard', 'dashboard');
 <!-- Operations Approval & Removal Queue for Owner / Inventory Manager -->
 <div class="dashboard-section-head reveal-up" id="approval-queue">
   <div>
-    <span class="dashboard-eyebrow" style="color: #D97706;"><?= e(t('OWNER & MANAGER APPROVAL QUEUE', 'OWNER & MANAGER APPROVAL QUEUE')) ?></span>
+    <span class="dashboard-eyebrow dashboard-eyebrow-amber"><?= e(t('OWNER & MANAGER APPROVAL QUEUE', 'OWNER & MANAGER APPROVAL QUEUE')) ?></span>
     <h3><?= e(t('Pending Mechanic Part Requests', 'Pending Mechanic Part Requests')) ?> (<?= $pendingRequestCount ?>)</h3>
   </div>
   <?php if ($pendingRequestCount > 0): ?>
@@ -215,10 +215,10 @@ ui_header('Inventory & Supply Dashboard', 'dashboard');
   <?php endif; ?>
 </div>
 
-<div class="card card-interactive reveal-up mb-4" style="border-top: 4px solid #D4AF37;">
+<div class="card card-interactive reveal-up mb-4 dashboard-card-gold-top">
   <div class="card-head">
     <div>
-      <h3 style="display:flex; align-items:center; gap:8px;">
+      <h3 class="dashboard-card-title">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#D4AF37" stroke-width="2" aria-hidden="true"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
         <?= e(t('Operations Approval & Removal Queue', 'Operations Approval & Removal Queue')) ?>
       </h3>
@@ -255,7 +255,7 @@ ui_header('Inventory & Supply Dashboard', 'dashboard');
               <td>
                 <strong><?= e($pr['part_name']) ?></strong> <span class="muted small"><code><?= e($pr['sku']) ?></code></span>
                 <?php if ($pr['note']): ?>
-                  <div class="muted small" style="font-style:italic;">“<?= e($pr['note']) ?>”</div>
+                  <div class="muted small dashboard-note-quote">“<?= e($pr['note']) ?>”</div>
                 <?php endif; ?>
               </td>
               <td class="num"><strong><?= (int)$pr['quantity'] ?></strong> <?= e($pr['unit']) ?></td>
@@ -321,16 +321,16 @@ ui_header('Inventory & Supply Dashboard', 'dashboard');
 <!-- Manager Operations & Part Request Approvals Queue -->
 <div class="dashboard-section-head reveal-up" id="approval-queue">
   <div>
-    <span class="dashboard-eyebrow" style="color: #D97706; font-weight:700; letter-spacing:0.05em;"><?= e(t('OWNER & MANAGER APPROVAL QUEUE', 'OWNER & MANAGER APPROVAL QUEUE')) ?></span>
+    <span class="dashboard-eyebrow dashboard-eyebrow-amber-tight"><?= e(t('OWNER & MANAGER APPROVAL QUEUE', 'OWNER & MANAGER APPROVAL QUEUE')) ?></span>
     <h3><?= e(t('Pending Mechanic Part Requests', 'Pending Mechanic Part Requests')) ?> (<?= $pendingRequestCount ?>)</h3>
   </div>
   <span class="badge <?= $pendingRequestCount > 0 ? 'badge-cancelled' : 'badge-confirmed' ?>"><?= $pendingRequestCount ?> <?= e(t('decisions pending', 'decisions pending')) ?></span>
 </div>
 
-<div class="card card-interactive reveal-up mb-4" style="border-top: 4px solid #D4AF37;">
+<div class="card card-interactive reveal-up mb-4 dashboard-card-gold-top">
   <div class="card-head">
     <div>
-      <h3 style="display:flex; align-items:center; gap:8px;">
+      <h3 class="dashboard-card-title">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#D4AF37" stroke-width="2"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
         <?= e(t('Operations Approval & Removal Queue', 'Operations Approval & Removal Queue')) ?>
       </h3>
@@ -367,7 +367,7 @@ ui_header('Inventory & Supply Dashboard', 'dashboard');
               <td>
                 <strong><?= e($pr['part_name']) ?></strong> <span class="muted small"><code><?= e($pr['sku']) ?></code></span>
                 <?php if ($pr['note']): ?>
-                  <div class="muted small" style="font-style:italic;">“<?= e($pr['note']) ?>”</div>
+                  <div class="muted small dashboard-note-quote">“<?= e($pr['note']) ?>”</div>
                 <?php endif; ?>
               </td>
               <td class="num"><strong><?= (int)$pr['quantity'] ?></strong> <?= e($pr['unit']) ?></td>

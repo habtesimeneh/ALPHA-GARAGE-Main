@@ -93,13 +93,13 @@ page_header(
             <?php 
               $stage = $a['workflow_stage'] ?? 'pending_reception';
               if ($stage === 'pending_manager') {
-                  echo '<span class="badge" style="background:#FEF3C7;color:#92400E;border:1px solid #F59E0B;">' . e(t('⏳ Sent to Manager', '⏳ Sent to Manager')) . '</span>';
+                  echo '<span class="badge badge-stage-sent">' . e(t('⏳ Sent to Manager', '⏳ Sent to Manager')) . '</span>';
               } elseif ($stage === 'manager_approved') {
-                  echo '<span class="badge" style="background:#D1FAE5;color:#065F46;border:1px solid #10B981;">' . e(t('✓ Manager Approved', '✓ Manager Approved')) . '</span>';
+                  echo '<span class="badge badge-stage-approved">' . e(t('✓ Manager Approved', '✓ Manager Approved')) . '</span>';
               } elseif ($stage === 'converted_to_job') {
-                  echo '<span class="badge" style="background:#E0E7FF;color:#3730A3;">' . e(t('⚡ In Workshop', '⚡ In Workshop')) . '</span>';
+                  echo '<span class="badge badge-stage-workshop">' . e(t('⚡ In Workshop', '⚡ In Workshop')) . '</span>';
               } else {
-                  echo '<span class="badge" style="background:#F1F5F9;color:#475569;">' . e(t('1. At Reception', '1. At Reception')) . '</span>';
+                  echo '<span class="badge badge-stage-reception">' . e(t('1. At Reception', '1. At Reception')) . '</span>';
               }
             ?>
           </td>

@@ -70,12 +70,18 @@ while (ob_get_level() > 0) {
 }
 
 // Security & Caching Headers
+// PDFs are forced to download so the browser never renders attacker-supplied
+// documents in our origin. Images may preview inline, but scripts, framing and
+// form submission stay blocked by the sandboxed CSP.
+$disposition = $detectedMime === 'application/pdf' ? 'attachment' : 'inline';
 header('Content-Type: ' . $detectedMime);
 header('Content-Length: ' . $fileSize);
-header('Content-Disposition: inline; filename="' . $safeFilename . '"');
+header('Content-Disposition: ' . $disposition . '; filename="' . $safeFilename . '"');
 header('X-Content-Type-Options: nosniff');
-header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'");
-header('Cache-Control: private, max-age=1800');
+header('X-Frame-Options: DENY');
+header('Referrer-Policy: no-referrer');
+header("Content-Security-Policy: default-src 'none'; img-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; sandbox");
+header('Cache-Control: private, no-store, max-age=0');
 
 readfile($realFile);
 exit;

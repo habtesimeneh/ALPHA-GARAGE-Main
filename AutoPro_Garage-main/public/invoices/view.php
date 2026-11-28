@@ -33,7 +33,7 @@ $net = InvoiceService::netPaid($id);
 $stampClass = ['Paid' => 'paid', 'Partially Paid' => 'partial', 'Unpaid' => 'unpaid', 'Refunded' => 'unpaid'][$inv['payment_status']];
 $acts = '<button class="btn btn-ghost" type="button" data-print>' . e(t('Print / PDF', 'Print / PDF')) . '</button>';
 if ($inv['payment_status'] !== 'Refunded' && (float) $inv['balance'] > 0) {
-    $acts .= ' <a class="btn btn-outline" style="border-color:var(--gold,#D4AF37);color:var(--gold,#D4AF37);" href="' . e(url('payments/pay.php?invoice_id=' . $id)) . '">' . e(t('Pay via Bank/Telebirr', 'Pay via Bank/Telebirr')) . '</a>';
+    $acts .= ' <a class="btn btn-outline btn-gold-outline" href="' . e(url('payments/pay.php?invoice_id=' . $id)) . '">' . e(t('Pay via Bank/Telebirr', 'Pay via Bank/Telebirr')) . '</a>';
 }
 if (can('payments.record') && $inv['payment_status'] !== 'Refunded' && (float) $inv['balance'] > 0) { $acts .= ' <a class="btn btn-primary" href="' . e(url('payments/record.php?invoice_id=' . $id)) . '">' . e(t('Record payment', 'Record payment')) . '</a>'; }
 ui_header($inv['invoice_number'], 'invoices');
@@ -88,13 +88,13 @@ page_header($inv['invoice_number'], 'Job card ' . $inv['job_number'], $acts);
               <?php
               $statusBadges = [
                 'pending_verification' => '<span class="badge badge-pending">' . e(t('Pending', 'በመጠባበቅ ላይ')) . '</span>',
-                'under_review' => '<span class="badge" style="background:rgba(59,130,246,0.15);color:#3B82F6;border:1px solid rgba(59,130,246,0.3);">' . e(t('Under Review', 'በግምገማ ላይ')) . '</span>',
+                'under_review' => '<span class="badge badge-review">' . e(t('Under Review', 'በግምገማ ላይ')) . '</span>',
                 'verified' => '<span class="badge badge-paid">' . e(t('Verified', 'ተረጋግጧል')) . '</span>',
                 'rejected' => '<span class="badge badge-rejected">' . e(t('Rejected', 'ውድቅ ሆኗል')) . '</span>',
               ];
               echo $statusBadges[$s['status']] ?? '<span class="badge">' . e($s['status']) . '</span>';
               if ($s['status'] === 'rejected' && $s['rejection_reason']) {
-                echo '<div class="muted small text-danger" style="margin-top:2px;">' . e($s['rejection_reason']) . '</div>';
+                echo '<div class="muted small text-danger mt-2px">' . e($s['rejection_reason']) . '</div>';
               }
               ?>
             </td>

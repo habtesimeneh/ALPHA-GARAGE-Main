@@ -124,7 +124,7 @@ $sliderImages = [
 
       <div class="luxury-field">
         <label class="luxury-label" for="email">
-          <span>Email Address <span class="req">*</span></span>
+          <span>Email Address <span class="req" aria-hidden="true">*</span><span class="sr-only"><?= e(t('(required)', '(required)')) ?></span></span>
         </label>
         <div class="luxury-input-wrapper">
           <input class="luxury-input" id="email" name="email" type="email"

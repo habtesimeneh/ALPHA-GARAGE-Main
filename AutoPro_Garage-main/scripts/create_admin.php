@@ -4,8 +4,8 @@
  * Production CLI Administrator Provisioning Utility
  *
  * Usage:
- *   php scripts/create_admin.php --username=admin --email=admin@alphagarage.et --name="System Administrator" --password="Ex4mple#Complex$Secret99"
- * Or interactively:
+ *   GMS_ADMIN_PASSWORD='...' php scripts/create_admin.php --username=admin --email=admin@alphagarage.et --name="System Administrator"
+ * Or interactively (password prompt is hidden where the terminal supports it):
  *   php scripts/create_admin.php
  */
 declare(strict_types=1);
@@ -16,23 +16,48 @@ if (PHP_SAPI !== 'cli') {
     exit(1);
 }
 
+foreach ($argv as $rawArg) {
+    if (str_starts_with((string) $rawArg, '--password')) {
+        fwrite(STDERR, "Error: --password is not accepted. Set GMS_ADMIN_PASSWORD or answer the interactive prompt.\n");
+        exit(1);
+    }
+}
+
 define('APP_ROOT', dirname(__DIR__));
 require_once APP_ROOT . '/app/helpers/functions.php';
 require_once APP_ROOT . '/app/models/Database.php';
 
-// Parse CLI options
-$options = getopt('', ['username:', 'email:', 'name:', 'password:']);
+// Parse CLI options (never accept a password as an argument: argv leaks via
+// shell history, process listings and CI logs).
+$options = getopt('', ['username:', 'email:', 'name:']);
 
 $username = $options['username'] ?? null;
 $email    = $options['email'] ?? null;
 $name     = $options['name'] ?? null;
-$password = $options['password'] ?? null;
+$password = getenv('GMS_ADMIN_PASSWORD') ?: null;
 
 // Helper to prompt interactively if running in an interactive terminal
 function promptInput(string $prompt): string {
     echo $prompt . ": ";
     $line = fgets(STDIN);
     return trim($line ?: '');
+}
+
+function promptPassword(string $prompt): string {
+    if (DIRECTORY_SEPARATOR === '/') {
+        $previous = @shell_exec('stty -g 2>/dev/null');
+        if (is_string($previous) && trim($previous) !== '') {
+            @shell_exec('stty -echo');
+            echo $prompt . ": ";
+            $line = fgets(STDIN);
+            @shell_exec('stty ' . escapeshellarg(trim($previous)));
+            echo PHP_EOL;
+            return trim($line ?: '');
+        }
+    }
+
+    fwrite(STDERR, "WARNING: this terminal cannot hide typed input. Prefer GMS_ADMIN_PASSWORD for provisioning.\n");
+    return promptInput($prompt);
 }
 
 if (!$username) {
@@ -45,7 +70,20 @@ if (!$name) {
     $name = promptInput("Enter Full Name");
 }
 if (!$password) {
-    $password = promptInput("Enter Master Password (min 10 chars, uppercase, lowercase, number, symbol)");
+    $password = promptPassword("Enter Master Password (min 10 chars, uppercase, lowercase, number, symbol)");
+    if ($password !== '') {
+        $confirm = promptPassword("Confirm Master Password");
+        if (!hash_equals($password, $confirm)) {
+            fwrite(STDERR, "Error: Password confirmation does not match.\n");
+            exit(1);
+        }
+    }
+}
+
+// Drop the secret from this process environment before any further work.
+if (getenv('GMS_ADMIN_PASSWORD') !== false) {
+    putenv('GMS_ADMIN_PASSWORD');
+    unset($_ENV['GMS_ADMIN_PASSWORD'], $_SERVER['GMS_ADMIN_PASSWORD']);
 }
 
 // 1. Validation

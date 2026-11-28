@@ -18,6 +18,7 @@
   var emptyState = document.getElementById('videos-empty-state');
 
   var currentCategory = 'all';
+  var modalReturnFocus = null;
   var currentSearch = '';
 
   // Open Video Lightbox
@@ -57,16 +58,19 @@
       video.play().catch(function () {});
     }
 
+    modalReturnFocus = document.activeElement;
     modal.classList.add('active');
     modal.setAttribute('aria-hidden', 'false');
     document.body.style.overflow = 'hidden';
+    if (modalCloseBtn) modalCloseBtn.focus();
 
     // Increment view count asynchronously
     if (videoId) {
       try {
         var baseUri = document.body.getAttribute('data-base-url') || '';
+        var csrf = document.body.getAttribute('data-csrf') || '';
         var trackUrl = (baseUri ? baseUri.replace(/\/+$/, '') : '') + '/videos/view.php?id=' + encodeURIComponent(videoId);
-        fetch(trackUrl, { method: 'POST', credentials: 'same-origin' }).catch(function () {});
+        fetch(trackUrl, { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRF-Token': csrf } }).catch(function () {});
       } catch (err) {}
     }
   }
@@ -78,6 +82,8 @@
     modal.setAttribute('aria-hidden', 'true');
     document.body.style.overflow = '';
     modalBody.innerHTML = ''; // Stops iframe / video playback immediately
+    if (modalReturnFocus && typeof modalReturnFocus.focus === 'function') modalReturnFocus.focus();
+    modalReturnFocus = null;
   }
 
   if (modalCloseBtn) {
@@ -93,9 +99,14 @@
   }
 
   window.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && modal && modal.classList.contains('active')) {
-      closeVideoModal();
-    }
+    if (!modal || !modal.classList.contains('active')) return;
+    if (e.key === 'Escape') { closeVideoModal(); return; }
+    if (e.key !== 'Tab') return;
+    var items = Array.prototype.slice.call(modal.querySelectorAll('button, [href], [tabindex]:not([tabindex="-1"])')).filter(function (el) { return !el.disabled && el.offsetParent !== null; });
+    if (!items.length) return;
+    var first = items[0], last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   });
 
   // Attach card click handlers

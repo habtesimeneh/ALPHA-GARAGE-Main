@@ -52,7 +52,7 @@ if ($editId > 0) {
 $allMethods = ManualPaymentService::getAllMethods();
 $pendingBadge = ManualPaymentService::getPendingCount();
 
-ui_header(t('Bank & Telebirr Accounts Management', 'የባንክ እና የቴሌብር ሂሳቦች አስተዳደር'), 'payment_methods');
+ui_header(t('Bank & Telebirr Accounts Management', 'የባንክ እና የቴሌብር ሂሳቦች አስተዳደር'), 'payment_methods', ['styles' => ['payments']]);
 page_header(
     t('Bank & Telebirr Accounts Management', 'የባንክ እና የቴሌብር ሂሳቦች አስተዳደር'),
     t('Directly configure Ethiopian commercial bank account numbers (CBE, Awash, Dashen), Telebirr merchant till numbers, account holder names, and active status.',
@@ -61,15 +61,15 @@ page_header(
 ?>
 
 <!-- Payment Sub-Navigation -->
-<div class="tabs mb2" style="display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--border-color,#334155);padding-bottom:12px;margin-bottom:24px;">
+<div class="tabs pm-subnav">
     <a href="<?= e(url('payments/')) ?>" class="btn btn-ghost btn-sm">
         <?= e(t('Payment History', 'የክፍያ ታሪክ')) ?>
     </a>
     <?php if (can('payments.verify')): ?>
-    <a href="<?= e(url('payments/verification.php')) ?>" class="btn btn-ghost btn-sm" style="position:relative;">
+    <a href="<?= e(url('payments/verification.php')) ?>" class="btn btn-ghost btn-sm">
         <?= e(t('Verification Queue', 'የማረጋገጫ ረድፍ')) ?>
         <?php if ($pendingBadge > 0): ?>
-            <span style="background:#EF4444;color:#fff;font-size:0.75rem;font-weight:700;padding:2px 7px;border-radius:9999px;margin-left:6px;"><?= $pendingBadge ?></span>
+            <span class="pm-count-badge"><?= $pendingBadge ?></span>
         <?php endif; ?>
     </a>
     <?php endif; ?>
@@ -98,45 +98,45 @@ foreach ($allMethods as $m) {
     }
 }
 ?>
-<div class="card mb3" style="border:1px solid rgba(212,175,55,0.3);background:rgba(212,175,55,0.02);padding:18px;">
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
+<div class="card pm-quick-card mb3">
+    <div class="pm-quick-head">
         <div>
-            <strong style="color:var(--gold,#D4AF37);font-size:1.05rem;display:flex;align-items:center;gap:6px;">
-                <span>⚡</span> <?= e(t('Quick Edit: Primary Garage Accounts', 'ፈጣን ማስተካከያ: ዋና የጋራዡ ሂሳቦች')) ?>
+            <strong class="pm-quick-title">
+                <span aria-hidden="true">⚡</span> <?= e(t('Quick Edit: Primary Garage Accounts', 'ፈጣን ማስተካከያ: ዋና የጋራዡ ሂሳቦች')) ?>
             </strong>
             <span class="muted small"><?= e(t('Direct 1-click editing for your most essential commercial bank and mobile money accounts.', 'ለዋና ዋናዎቹ የባንክ እና የሞባይል ገንዘብ ሂሳቦችዎ የቀጥታ የ1-ጠቅታ ማስተካከያ።')) ?></span>
         </div>
         <span class="badge badge-active"><?= e(t('Administrator Access Only', 'የአድሚን ፈቃድ ብቻ')) ?></span>
     </div>
 
-    <div class="grid-3" style="gap:14px;">
+    <div class="pm-quick-grid">
         <?php foreach ($featuredCodes as $fCode):
             if (!isset($featuredMap[$fCode])) continue;
             $fm = $featuredMap[$fCode];
             $rawVal = $fm['account_number'] ?: ($fm['merchant_number'] ?: ($fm['till_number'] ?: ($fm['phone_number'] ?: '')));
             $idBadge = $fm['type'] === 'bank' ? t('Bank A/C:', 'የባንክ ሂሳብ:') : ($fm['type'] === 'mobile_money' ? t('Phone / Till:', 'ስልክ / ቲል:') : t('Payment Channel:', 'የክፍያ ቻናል:'));
         ?>
-        <div style="background:var(--card-bg,#1E293B);border:1px solid rgba(255,255,255,0.08);border-radius:8px;padding:12px;display:flex;flex-direction:column;justify-content:space-between;">
+        <div class="pm-quick-item">
             <div>
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-                    <strong style="font-size:0.95rem;color:var(--gold,#D4AF37);">
+                <div class="pm-quick-item-head">
+                    <strong class="pm-quick-name">
                         <?= e(current_lang() === 'am' && !empty($fm['name_am']) ? $fm['name_am'] : $fm['name']) ?>
                     </strong>
-                    <span class="badge <?= !empty($fm['is_active']) ? 'badge-active' : 'badge-inactive' ?>" style="font-size:0.7rem;">
+                    <span class="badge pm-quick-badge <?= !empty($fm['is_active']) ? 'badge-active' : 'badge-inactive' ?>">
                         <?= !empty($fm['is_active']) ? e(t('Active', 'ንቁ')) : e(t('Inactive', 'ቦዝኗል')) ?>
                     </span>
                 </div>
-                <div class="muted small" style="margin-bottom:4px;">
+                <div class="muted small pm-quick-row">
                     <span><?= e(t('Account Name:', 'የሂሳብ ባለቤት:')) ?></span>
-                    <strong style="color:var(--text,#fff);"><?= e($fm['account_name'] ?: 'ALPHA GARAGE PLC') ?></strong>
+                    <strong class="pm-quick-value"><?= e($fm['account_name'] ?: 'ALPHA GARAGE PLC') ?></strong>
                 </div>
-                <div style="font-size:0.85rem;margin-bottom:6px;">
+                <div class="pm-quick-ident">
                     <span class="muted small"><?= e($idBadge) ?></span>
-                    <span class="mono" style="font-weight:700;color:var(--text,#fff);"><?= e($rawVal ?: '—') ?></span>
+                    <span class="mono pm-quick-value fw-800"><?= e($rawVal ?: '—') ?></span>
                 </div>
             </div>
-            <div style="border-top:1px solid rgba(255,255,255,0.06);padding-top:8px;margin-top:6px;display:flex;justify-content:flex-end;">
-                <a href="<?= e(url('payments/methods.php?edit=' . (int)$fm['id'] . '#account-form')) ?>" class="btn btn-ghost btn-sm" style="font-size:0.8rem;padding:3px 8px;">
+            <div class="pm-quick-foot">
+                <a href="<?= e(url('payments/methods.php?edit=' . (int)$fm['id'] . '#account-form')) ?>" class="btn btn-ghost btn-sm pm-edit-btn">
                     ✏️ <?= e(t('Edit Account', 'ሂሳብ አስተካክል')) ?>
                 </a>
             </div>
@@ -151,10 +151,10 @@ foreach ($allMethods as $m) {
 
 <!-- Provider Form (Edit or Add) -->
 <?php if ($editMethod || get('new') === '1'): ?>
-<div class="card mb3" id="account-form" style="border:1px solid var(--gold,#D4AF37);background:var(--card-bg,#1E293B);">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+<div class="card pm-form-card mb3" id="account-form">
+    <div class="pm-form-head">
         <div>
-            <h3 style="margin:0;color:var(--gold,#D4AF37);">
+            <h3 class="pm-form-title">
                 <?= $editMethod ? e(t('Edit Account Details: ', 'የሂሳብ መረጃ ያርትዑ: ') . ($editMethod['name_am'] ?? $editMethod['name'])) : e(t('Add New Payment Provider', 'አዲስ የክፍያ አቅራቢ ያክሉ')) ?>
             </h3>
             <span class="muted small"><?= e(t('Changes made here immediately update customer invoices, online payment portals, and receptionist records.', 'እዚህ የሚደረጉ ለውጦች ወዲያውኑ በደንበኛ ደረሰኞች፣ በኦንላይን መክፈያ እና በሪሴፕሽን መዝገብ ላይ ይዘምናሉ።')) ?></span>
@@ -215,7 +215,7 @@ foreach ($allMethods as $m) {
         </div>
 
         <!-- Dynamic Bank Account Fields -->
-        <div id="bank_fields_row" class="grid-3" style="<?= $curType !== 'bank' ? 'display:none;' : '' ?>">
+        <div id="bank_fields_row" class="pm-fields-row" <?= $curType !== 'bank' ? 'hidden' : '' ?>>
             <div class="field">
                 <label for="bank_name"><?= e(t('Bank Name', 'የባንክ ስም')) ?></label>
                 <input class="input" type="text" id="bank_name" name="bank_name"
@@ -237,7 +237,7 @@ foreach ($allMethods as $m) {
         </div>
 
         <!-- Dynamic Mobile Money / Merchant Fields -->
-        <div id="mobile_fields_row" class="grid-3" style="<?= !in_array($curType, ['mobile_money', 'other'], true) ? 'display:none;' : '' ?>">
+        <div id="mobile_fields_row" class="pm-fields-row" <?= !in_array($curType, ['mobile_money', 'other'], true) ? 'hidden' : '' ?>>
             <div class="field">
                 <label for="phone_number"><?= e(t('Mobile / Wallet Phone Number', 'የሞባይል / ዋሌት ስልክ ቁጥር')) ?></label>
                 <input class="input" type="text" id="phone_number" name="phone_number"
@@ -271,30 +271,30 @@ foreach ($allMethods as $m) {
             </div>
         </div>
 
-        <div style="display:flex;gap:24px;align-items:center;margin:16px 0;flex-wrap:wrap;">
-            <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;">
+        <div class="pm-check-row">
+            <label class="pm-check">
                 <input type="checkbox" name="is_active" value="1"
                        <?= post_int('is_active', (int)($editMethod['is_active'] ?? 1)) ? 'checked' : '' ?>>
                 <span><strong><?= e(t('Active (Available to Customers)', 'ንቁ (ለደንበኞች ክፍት)')) ?></strong></span>
             </label>
-            <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;">
+            <label class="pm-check">
                 <input type="checkbox" name="requires_reference" value="1"
                        <?= post_int('requires_reference', (int)($editMethod['requires_reference'] ?? 1)) ? 'checked' : '' ?>>
                 <span><?= e(t('Require Transaction Reference', 'የግብይት ቁጥር ያስፈልጋል')) ?></span>
             </label>
-            <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;">
+            <label class="pm-check">
                 <input type="checkbox" name="requires_screenshot" value="1"
                        <?= post_int('requires_screenshot', (int)($editMethod['requires_screenshot'] ?? 1)) ? 'checked' : '' ?>>
                 <span><?= e(t('Require Proof Screenshot / Receipt', 'የደረሰኝ ስክሪንሾት ያስፈልጋል')) ?></span>
             </label>
-            <div style="display:inline-flex;align-items:center;gap:8px;">
-                <label for="display_order" style="margin:0;"><?= e(t('Display Order:', 'ቅደም ተከተል:')) ?></label>
-                <input class="input" type="number" id="display_order" name="display_order" style="width:80px;"
+            <div class="pm-order">
+                <label for="display_order"><?= e(t('Display Order:', 'ቅደም ተከተል:')) ?></label>
+                <input class="input pm-order-input" type="number" id="display_order" name="display_order"
                        value="<?= post_int('display_order', (int)($editMethod['display_order'] ?? 0)) ?>">
             </div>
         </div>
 
-        <div style="display:flex;gap:12px;margin-top:20px;">
+        <div class="pm-form-actions">
             <button class="btn btn-primary" type="submit">
                 <?= $editMethod ? e(t('Update Provider', 'አቅራቢ አዘምን')) : e(t('Create Provider', 'አቅራቢ ፍጠር')) ?>
             </button>
@@ -306,9 +306,9 @@ foreach ($allMethods as $m) {
 
 <!-- Payment Providers List -->
 <div class="card">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:12px;">
+    <div class="pm-list-head">
         <div>
-            <h3 style="margin:0;"><?= e(t('Configured Ethiopian Banks & Payment Providers', 'የተዋቀሩ የኢትዮጵያ ባንኮች እና የክፍያ አቅራቢዎች')) ?></h3>
+            <h3 class="pm-list-title"><?= e(t('Configured Ethiopian Banks & Payment Providers', 'የተዋቀሩ የኢትዮጵያ ባንኮች እና የክፍያ አቅራቢዎች')) ?></h3>
             <span class="muted small"><?= e(t('Manage accounts, sensitive identifiers, and 1-click availability toggles with CSRF protection.', 'የሂሳብ ቁጥሮችን፣ ሚስጥራዊ መለያዎችን እና የ1-ጠቅታ አሰራርን በደህንነት ያስተዳድሩ።')) ?></span>
         </div>
         <?php if (!$editMethod && get('new') !== '1'): ?>
@@ -328,12 +328,12 @@ foreach ($allMethods as $m) {
                     <th><?= e(t('Account Holder', 'የሂሳብ ባለቤት')) ?></th>
                     <th><?= e(t('Account / Till Identifier', 'የሂሳብ / ቲል መለያ')) ?></th>
                     <th><?= e(t('Status', 'ሁኔታ')) ?></th>
-                    <th style="text-align:right;"><?= e(t('1-Click Status Toggle & Actions', 'የ1-ጠቅታ ሁኔታ መቆጣጠሪያ')) ?></th>
+                    <th class="text-right"><?= e(t('1-Click Status Toggle & Actions', 'የ1-ጠቅታ ሁኔታ መቆጣጠሪያ')) ?></th>
                 </tr>
             </thead>
             <tbody>
                 <?php foreach ($allMethods as $m): ?>
-                <tr style="<?= empty($m['is_active']) ? 'opacity:0.65;background:rgba(0,0,0,0.02);' : '' ?>">
+                <tr<?= empty($m['is_active']) ? ' class="pm-row-inactive"' : '' ?>>
                     <td class="mono"><?= (int)$m['display_order'] ?></td>
                     <td>
                         <strong><?= e(current_lang() === 'am' && !empty($m['name_am']) ? $m['name_am'] : $m['name']) ?></strong>
@@ -345,9 +345,9 @@ foreach ($allMethods as $m) {
                     <td>
                         <?php
                         $typeBadges = [
-                            'bank' => '<span class="badge" style="background:rgba(37,99,235,0.15);color:#3B82F6;border:1px solid rgba(37,99,235,0.3);">' . e(t('Commercial Bank', 'የንግድ ባንክ')) . '</span>',
-                            'mobile_money' => '<span class="badge" style="background:rgba(16,185,129,0.15);color:#10B981;border:1px solid rgba(16,185,129,0.3);">' . e(t('Mobile Wallet', 'ሞባይል ዋሌት')) . '</span>',
-                            'cash' => '<span class="badge" style="background:rgba(217,119,6,0.15);color:#F59E0B;border:1px solid rgba(217,119,6,0.3);">' . e(t('Cash (Reception Desk)', 'ጥሬ ገንዘብ (የፊት ዴስክ)')) . '</span>',
+                            'bank' => '<span class="badge pm-type-badge pm-type-bank">' . e(t('Commercial Bank', 'የንግድ ባንክ')) . '</span>',
+                            'mobile_money' => '<span class="badge pm-type-badge pm-type-mobile">' . e(t('Mobile Wallet', 'ሞባይል ዋሌት')) . '</span>',
+                            'cash' => '<span class="badge pm-type-badge pm-type-cash">' . e(t('Cash (Reception Desk)', 'ጥሬ ገንዘብ (የፊት ዴስክ)')) . '</span>',
                             'other' => '<span class="badge">' . e(t('Merchant Account', 'የነጋዴ ሂሳብ')) . '</span>',
                         ];
                         echo $typeBadges[$m['type']] ?? '<span class="badge">' . e($m['type']) . '</span>';
@@ -362,10 +362,10 @@ foreach ($allMethods as $m) {
                         $masked = ManualPaymentService::maskIdentifier($rawId);
                         ?>
                         <?php if ($rawId !== ''): ?>
-                            <div>
+                            <div class="pm-mask-wrap">
                                 <span class="mono identifier-masked" id="mask_<?= $m['id'] ?>"><?= e($masked) ?></span>
-                                <span class="mono identifier-raw" id="raw_<?= $m['id'] ?>" style="display:none;color:var(--gold,#D4AF37);"><?= e($rawId) ?></span>
-                                <button type="button" class="btn btn-ghost btn-sm toggle-mask-btn" data-id="<?= $m['id'] ?>" style="padding:1px 5px;font-size:0.75rem;margin-left:4px;" title="<?= e(t('Toggle unmasked view', 'የተሟላ ቁጥር አሳይ')) ?>">
+                                <span class="mono identifier-raw pm-raw" id="raw_<?= $m['id'] ?>" hidden><?= e($rawId) ?></span>
+                                <button type="button" class="btn btn-ghost btn-sm toggle-mask-btn pm-mask-btn" data-id="<?= $m['id'] ?>" title="<?= e(t('Toggle unmasked view', 'የተሟላ ቁጥር አሳይ')) ?>" aria-pressed="false" aria-label="<?= e(t('Toggle unmasked view', 'የተሟላ ቁጥር አሳይ')) ?>">
                                     👁
                                 </button>
                             </div>
@@ -380,25 +380,23 @@ foreach ($allMethods as $m) {
                             <span class="badge badge-inactive"><?= e(t('Inactive', 'ቦዝኗል')) ?></span>
                         <?php endif; ?>
                     </td>
-                    <td style="text-align:right;">
-                        <div style="display:inline-flex;gap:8px;align-items:center;justify-content:flex-end;">
+                    <td class="text-right pm-actions-cell">
+                        <div class="pm-actions-inline">
                             <!-- 1-Click Status Toggle Button with CSRF Token -->
-                            <form method="post" action="<?= e(url('payments/methods.php')) ?>" style="margin:0;display:inline;">
+                            <form method="post" action="<?= e(url('payments/methods.php')) ?>" class="inline-form">
                                 <?= csrf_field() ?>
                                 <input type="hidden" name="action" value="toggle">
                                 <input type="hidden" name="id" value="<?= (int)$m['id'] ?>">
                                 <?php if (!empty($m['is_active'])): ?>
                                     <input type="hidden" name="active" value="0">
-                                    <button class="btn btn-outline btn-sm" type="submit"
-                                            title="<?= e(t('Click to immediately deactivate this provider', 'ይህን አቅራቢ ለማቦዘን ጠቅ ያድርጉ')) ?>"
-                                            style="color:#EF4444;border-color:rgba(239,68,68,0.4);">
+                                    <button class="btn btn-outline btn-sm pm-toggle-off" type="submit"
+                                            title="<?= e(t('Click to immediately deactivate this provider', 'ይህን አቅራቢ ለማቦዘን ጠቅ ያድርጉ')) ?>">
                                         <?= e(t('Deactivate', 'አቦዝን')) ?>
                                     </button>
                                 <?php else: ?>
                                     <input type="hidden" name="active" value="1">
-                                    <button class="btn btn-outline btn-sm" type="submit"
-                                            title="<?= e(t('Click to immediately activate this provider', 'ይህን አቅራቢ ለማንቃት ጠቅ ያድርጉ')) ?>"
-                                            style="color:#10B981;border-color:rgba(16,185,129,0.4);">
+                                    <button class="btn btn-outline btn-sm pm-toggle-on" type="submit"
+                                            title="<?= e(t('Click to immediately activate this provider', 'ይህን አቅራቢ ለማንቃት ጠቅ ያድርጉ')) ?>">
                                         <?= e(t('Activate', 'አንቃ')) ?>
                                     </button>
                                 <?php endif; ?>
@@ -420,45 +418,6 @@ foreach ($allMethods as $m) {
     </div>
 </div>
 
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    // Dynamic category selector in Add/Edit form
-    var typeSelect = document.getElementById('type');
-    var bankRow = document.getElementById('bank_fields_row');
-    var mobileRow = document.getElementById('mobile_fields_row');
-
-    if (typeSelect) {
-        typeSelect.addEventListener('change', function () {
-            var val = this.value;
-            if (bankRow) {
-                bankRow.style.display = (val === 'bank') ? 'grid' : 'none';
-            }
-            if (mobileRow) {
-                mobileRow.style.display = (val === 'mobile_money' || val === 'other') ? 'grid' : 'none';
-            }
-        });
-    }
-
-    // Toggle masked identifiers
-    document.querySelectorAll('.toggle-mask-btn').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            var id = this.getAttribute('data-id');
-            var maskSpan = document.getElementById('mask_' + id);
-            var rawSpan = document.getElementById('raw_' + id);
-            if (maskSpan && rawSpan) {
-                if (rawSpan.style.display === 'none') {
-                    rawSpan.style.display = 'inline';
-                    maskSpan.style.display = 'none';
-                    this.textContent = '🔒';
-                } else {
-                    rawSpan.style.display = 'none';
-                    maskSpan.style.display = 'inline';
-                    this.textContent = '👁';
-                }
-            }
-        });
-    });
-});
-</script>
+<script src="<?= e(asset('js/payments.js')) ?>"></script>
 
 <?php ui_footer(); ?>

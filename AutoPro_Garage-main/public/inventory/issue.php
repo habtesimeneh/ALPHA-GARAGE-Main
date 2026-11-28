@@ -91,7 +91,7 @@ page_header(t('Issue parts to job cards', 'Issue parts to job cards'), t('Search
 
     <div class="form-grid">
       <div class="field full" data-combobox-root="issue-job">
-        <label for="cb_issue_job"><?= e(t('Select job card', 'Select job card')) ?> <span class="req">*</span></label>
+        <label for="cb_issue_job"><?= e(t('Select job card', 'Select job card')) ?> <span class="req" aria-hidden="true">*</span><span class="sr-only"><?= e(t('(required)', '(required)')) ?></span></label>
         <div class="combobox" data-combobox="issue-job">
           <input class="input" id="cb_issue_job" type="text" role="combobox" aria-expanded="false" aria-controls="cb_issue_job_list" aria-autocomplete="list" autocomplete="off" placeholder="<?= e(t('Search by job number, customer, plate, make/model', 'Search by job number, customer, plate, make/model')) ?>" value="">
           <button type="button" class="combobox-toggle" aria-label="<?= e(t('Toggle job card list', 'Toggle job card list')) ?>" tabindex="-1">▾</button>
@@ -112,7 +112,7 @@ page_header(t('Issue parts to job cards', 'Issue parts to job cards'), t('Search
     <div class="form-grid issue-grid">
     <?php for ($line = 0; $line < 5; $line++): ?>
       <div class="issue-part-line" data-issue-line>
-        <p class="issue-line-title"><?= e(t('Part', 'Part')) ?> <?= $line + 1 ?><?= $line === 0 ? ' <span class="req">*</span>' : ' <span class="muted">(' . e(t('optional', 'optional')) . ')</span>' ?></p>
+        <p class="issue-line-title"><?= e(t('Part', 'Part')) ?> <?= $line + 1 ?><?= $line === 0 ? ' <span class="req" aria-hidden="true">*</span><span class="sr-only">' . e(t('(required)', '(required)')) . '</span>' : ' <span class="muted">(' . e(t('optional', 'optional')) . ')</span>' ?></p>
         <div class="field" data-combobox-root="issue-part-<?= $line ?>">
           <label for="cb_issue_part_<?= $line ?>"><?= e(t('Select part', 'Select part')) ?></label>
           <div class="combobox" data-combobox="issue-part" data-line="<?= $line ?>">

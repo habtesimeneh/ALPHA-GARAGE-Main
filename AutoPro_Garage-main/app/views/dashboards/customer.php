@@ -238,7 +238,7 @@ ui_header(t('Customer Portal', 'Customer Portal'), 'dashboard');
   </div>
   <div class="page-actions">
     <a class="btn btn-back-home btn-interactive" href="<?= e(url('index.php')) ?>" title="<?= e(t('Back to Home', 'Back to Home')) ?>">
-      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="vertical-align:text-bottom;margin-right:4px;"><path fill="currentColor" d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" class="icon-inline"><path fill="currentColor" d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
       <?= e(t('Back to Home', 'Back to Home')) ?>
     </a>
     <button class="btn btn-ghost theme-toggle dashboard-theme-toggle btn-interactive" type="button" aria-label="Switch theme" title="Switch theme"><span aria-hidden="true">◐</span><span class="theme-toggle-label"><?= e(t('Theme', 'Theme')) ?></span></button>
@@ -262,14 +262,14 @@ ui_header(t('Customer Portal', 'Customer Portal'), 'dashboard');
       <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg>
       <?= e(t('In-Person Service Records:', 'In-Person Service Records:')) ?>
     </strong>
-    <span class="muted small" style="display:block; margin-top: 4px;">
+    <span class="muted small dash-note-block">
       <?= e(t('Previously visited Alpha Garage in person? Request a secure link to connect past service records and vehicles matching your verified email.', 'Previously visited Alpha Garage in person? Request a secure link to connect past service records and vehicles matching your verified email.')) ?>
     </span>
   </div>
-  <form method="post" action="<?= e(url('verify-customer.php')) ?>" style="margin: 0;">
+  <form method="post" action="<?= e(url('verify-customer.php')) ?>" class="verify-form-inline">
     <?= csrf_field() ?>
     <input type="hidden" name="action" value="request_link">
-    <button class="btn btn-primary btn-sm btn-interactive" type="submit" style="white-space: nowrap;"><?= e(t('Check & Link Records', 'Check & Link Records')) ?></button>
+    <button class="btn btn-primary btn-sm btn-interactive btn-nowrap" type="submit"><?= e(t('Check & Link Records', 'Check & Link Records')) ?></button>
   </form>
 </div>
 
@@ -340,10 +340,10 @@ ui_header(t('Customer Portal', 'Customer Portal'), 'dashboard');
     </div>
   </div>
 <?php else: ?>
-  <div class="card chart-card card-interactive reveal-up mb-4" style="text-align: center; padding: 2.5rem 1.5rem;">
-    <div style="font-size: 2.2rem; margin-bottom: 0.5rem;" aria-hidden="true">🚗</div>
-    <h3 style="margin-bottom: 0.25rem;"><?= e(t('No Service History Yet', 'No Service History Yet')) ?></h3>
-    <p class="text-muted" style="max-width: 480px; margin: 0 auto 1.25rem;">
+  <div class="card chart-card card-interactive reveal-up mb-4 dash-empty-state">
+    <div class="dash-empty-icon" aria-hidden="true">🚗</div>
+    <h3 class="dash-empty-title"><?= e(t('No Service History Yet', 'No Service History Yet')) ?></h3>
+    <p class="text-muted dash-empty-text">
       <?= e(t('Once your vehicle is serviced or diagnosed at Alpha Garage, your real-time repair progress and maintenance history charts will appear here.', 'Once your vehicle is serviced or diagnosed at Alpha Garage, your real-time repair progress and maintenance history charts will appear here.')) ?>
     </p>
     <div><a href="<?= e(url('customer.php#book-service')) ?>" class="btn btn-primary btn-sm btn-interactive" data-open-booking><?= e(t('Schedule First Service', 'Schedule First Service')) ?></a></div>
@@ -429,7 +429,7 @@ ui_header(t('Customer Portal', 'Customer Portal'), 'dashboard');
                 <td>
                   <a class="btn btn-ghost btn-sm btn-interactive" href="<?= e(url('book.php?view=' . $apt['id'])) ?>"><?= e(t('View', 'View')) ?></a>
                   <?php if (in_array($apt['status'], ['scheduled', 'confirmed'], true) && empty($apt['converted_job_id'])): ?>
-                    <form method="post" action="<?= e(url('book.php')) ?>" class="inline-form" style="display:inline-block;" onsubmit="return confirm('<?= e(t('Are you sure you want to cancel this appointment?', 'Are you sure you want to cancel this appointment?')) ?>');">
+                    <form method="post" action="<?= e(url('book.php')) ?>" class="inline-block" data-confirm="<?= e(t('Are you sure you want to cancel this appointment?', 'Are you sure you want to cancel this appointment?')) ?>">
                       <?= csrf_field() ?>
                       <input type="hidden" name="cancel_booking" value="1">
                       <input type="hidden" name="appointment_id" value="<?= (int) $apt['id'] ?>">
@@ -508,7 +508,7 @@ ui_header(t('Customer Portal', 'Customer Portal'), 'dashboard');
             <th><?= e(t('Total', 'Total')) ?></th>
             <th><?= e(t('Balance Due', 'Balance Due')) ?></th>
             <th><?= e(t('Status', 'Status')) ?></th>
-            <th style="text-align:right;"><?= e(t('Action', 'Action')) ?></th>
+            <th class="text-right"><?= e(t('Action', 'Action')) ?></th>
           </tr>
         </thead>
         <tbody>
@@ -524,10 +524,9 @@ ui_header(t('Customer Portal', 'Customer Portal'), 'dashboard');
                   </strong>
                 </td>
                 <td><?= badge($inv['payment_status']) ?></td>
-                <td style="text-align:right;">
+                <td class="text-right">
                   <?php if ((float)$inv['balance'] > 0 && $inv['payment_status'] !== 'Refunded'): ?>
-                    <a href="<?= e(url('payments/pay.php?invoice_id=' . $inv['id'])) ?>" class="btn btn-outline btn-sm"
-                       style="border-color:var(--gold,#D4AF37);color:var(--gold,#D4AF37);font-weight:600;padding:3px 10px;">
+                    <a href="<?= e(url('payments/pay.php?invoice_id=' . $inv['id'])) ?>" class="btn btn-outline btn-sm btn-gold-link">
                       💳 <?= e(t('Pay Invoice', 'Pay Invoice')) ?>
                     </a>
                   <?php else: ?>
@@ -547,7 +546,7 @@ ui_header(t('Customer Portal', 'Customer Portal'), 'dashboard');
   </div>
 
   <!-- Customer Payment Submissions & Live Status Tracking -->
-  <div class="card card-interactive reveal-up" id="payment_submissions" style="margin-top:20px;">
+  <div class="card card-interactive reveal-up dash-payments-card" id="payment_submissions">
     <div class="card-head">
       <div>
         <h3><?= e(t('Payment Verification Tracking', 'Payment Verification Tracking')) ?></h3>
@@ -564,7 +563,7 @@ ui_header(t('Customer Portal', 'Customer Portal'), 'dashboard');
             <th><?= e(t('Reference', 'Reference')) ?></th>
             <th><?= e(t('Amount', 'Amount')) ?></th>
             <th><?= e(t('Status', 'Status')) ?></th>
-            <th style="text-align:right;"><?= e(t('Details', 'Details')) ?></th>
+            <th class="text-right"><?= e(t('Details', 'Details')) ?></th>
           </tr>
         </thead>
         <tbody>
@@ -582,26 +581,24 @@ ui_header(t('Customer Portal', 'Customer Portal'), 'dashboard');
                   if ($sSt === 'pending_verification') {
                       echo '<span class="badge badge-pending">' . e(t('Pending Verification', 'Pending Verification')) . '</span>';
                   } elseif ($sSt === 'under_review') {
-                      echo '<span class="badge" style="background:rgba(59,130,246,0.15);color:#3B82F6;border:1px solid rgba(59,130,246,0.3);">' . e(t('Under Review', 'Under Review')) . '</span>';
+                      echo '<span class="badge badge-review">' . e(t('Under Review', 'Under Review')) . '</span>';
                   } elseif ($sSt === 'verified') {
                       echo '<span class="badge badge-paid">' . e(t('Verified', 'Verified')) . '</span>';
                   } else {
                       echo '<span class="badge badge-rejected">' . e(t('Rejected', 'Rejected')) . '</span>';
                       if (!empty($sub['rejection_reason'])) {
-                          echo '<div class="muted small text-danger" style="margin-top:2px;">' . e($sub['rejection_reason']) . '</div>';
+                          echo '<div class="muted small text-danger mt-2px">' . e($sub['rejection_reason']) . '</div>';
                       }
                   }
                   ?>
                 </td>
-                <td style="text-align:right;">
+                <td class="text-right">
                   <?php if ($sSt === 'rejected'): ?>
-                    <a href="<?= e(url('payments/pay.php?invoice_id=' . $sub['invoice_id'])) ?>" class="btn btn-outline btn-sm"
-                       style="border-color:var(--gold,#D4AF37);color:var(--gold,#D4AF37);padding:2px 8px;font-size:0.8rem;">
+                    <a href="<?= e(url('payments/pay.php?invoice_id=' . $sub['invoice_id'])) ?>" class="btn btn-outline btn-sm btn-gold-link-xs">
                       <?= e(t('Resubmit', 'Resubmit')) ?>
                     </a>
                   <?php elseif (!empty($sub['proof_file_path'])): ?>
-                    <a href="<?= e(url('payments/proof.php?id=' . $sub['id'])) ?>" target="_blank" class="btn btn-ghost btn-sm"
-                       style="padding:2px 8px;font-size:0.8rem;">
+                    <a href="<?= e(url('payments/proof.php?id=' . $sub['id'])) ?>" target="_blank" class="btn btn-ghost btn-sm btn-xs">
                       <?= e(t('Proof', 'Proof')) ?>
                     </a>
                   <?php else: ?>
@@ -656,7 +653,7 @@ ui_header(t('Customer Portal', 'Customer Portal'), 'dashboard');
       </div>
 
       <div class="booking-field-group" id="groupExistingVehicle">
-        <label class="booking-field-label" for="modalVehicleId"><?= e(t('Select Your Vehicle', 'Select Your Vehicle')) ?> <span class="req">*</span></label>
+        <label class="booking-field-label" for="modalVehicleId"><?= e(t('Select Your Vehicle', 'Select Your Vehicle')) ?> <span class="req" aria-hidden="true">*</span><span class="sr-only"><?= e(t('(required)', '(required)')) ?></span></label>
         <select class="input" id="modalVehicleId" name="vehicle_id">
           <?php foreach ($myVehicles as $v): ?>
             <option value="<?= (int)$v['id'] ?>"><?= e($v['plate_number'] . ' — ' . $v['make'] . ' ' . $v['model'] . ' (' . ($v['year'] ?: 'N/A') . ')') ?></option>
@@ -666,20 +663,20 @@ ui_header(t('Customer Portal', 'Customer Portal'), 'dashboard');
       </div>
       <?php endif; ?>
 
-      <div class="booking-field-group" id="groupNewVehicle" <?= !empty($myVehicles) ? 'hidden style="display:none;"' : '' ?>>
+      <div class="booking-field-group" id="groupNewVehicle" <?= !empty($myVehicles) ? 'hidden' : '' ?>>
         <div class="form-row">
           <div class="booking-field-group">
-            <label class="booking-field-label" for="modalPlateNumber"><?= e(t('License Plate', 'License Plate')) ?> <span class="req">*</span></label>
-            <input class="input" type="text" id="modalPlateNumber" name="plate_number" placeholder="e.g. AA 2 B 12345" style="text-transform:uppercase;">
+            <label class="booking-field-label" for="modalPlateNumber"><?= e(t('License Plate', 'License Plate')) ?> <span class="req" aria-hidden="true">*</span><span class="sr-only"><?= e(t('(required)', '(required)')) ?></span></label>
+            <input class="input text-uppercase" type="text" id="modalPlateNumber" name="plate_number" placeholder="e.g. AA 2 B 12345">
           </div>
           <div class="booking-field-group">
-            <label class="booking-field-label" for="modalMake"><?= e(t('Make', 'Make')) ?> <span class="req">*</span></label>
+            <label class="booking-field-label" for="modalMake"><?= e(t('Make', 'Make')) ?> <span class="req" aria-hidden="true">*</span><span class="sr-only"><?= e(t('(required)', '(required)')) ?></span></label>
             <input class="input" type="text" id="modalMake" name="make" placeholder="e.g. Toyota, Mercedes-Benz">
           </div>
         </div>
         <div class="form-row">
           <div class="booking-field-group">
-            <label class="booking-field-label" for="modalModel"><?= e(t('Model', 'Model')) ?> <span class="req">*</span></label>
+            <label class="booking-field-label" for="modalModel"><?= e(t('Model', 'Model')) ?> <span class="req" aria-hidden="true">*</span><span class="sr-only"><?= e(t('(required)', '(required)')) ?></span></label>
             <input class="input" type="text" id="modalModel" name="model" placeholder="e.g. Land Cruiser, C-Class">
           </div>
           <div class="booking-field-group">
@@ -708,11 +705,11 @@ ui_header(t('Customer Portal', 'Customer Portal'), 'dashboard');
 
       <div class="form-row">
         <div class="booking-field-group">
-          <label class="booking-field-label" for="modalApptDate"><?= e(t('Preferred Date', 'Preferred Date')) ?> <span class="req">*</span></label>
+          <label class="booking-field-label" for="modalApptDate"><?= e(t('Preferred Date', 'Preferred Date')) ?> <span class="req" aria-hidden="true">*</span><span class="sr-only"><?= e(t('(required)', '(required)')) ?></span></label>
           <input class="input" type="date" id="modalApptDate" name="appointment_date" min="<?= date('Y-m-d') ?>" value="<?= date('Y-m-d', strtotime('+1 day')) ?>" required>
         </div>
         <div class="booking-field-group">
-          <label class="booking-field-label" for="modalApptTime"><?= e(t('Preferred Time', 'Preferred Time')) ?> <span class="req">*</span></label>
+          <label class="booking-field-label" for="modalApptTime"><?= e(t('Preferred Time', 'Preferred Time')) ?> <span class="req" aria-hidden="true">*</span><span class="sr-only"><?= e(t('(required)', '(required)')) ?></span></label>
           <select class="input" id="modalApptTime" name="appointment_time" required>
             <option value="08:30:00"><?= e(t('08:30 AM (Morning Slot)', '08:30 AM (Morning Slot)')) ?></option>
             <option value="10:00:00"><?= e(t('10:00 AM (Morning Slot)', '10:00 AM (Morning Slot)')) ?></option>
@@ -740,8 +737,8 @@ ui_header(t('Customer Portal', 'Customer Portal'), 'dashboard');
         <button type="button" class="btn btn-ghost btn-interactive" id="btnCancelBooking"><?= e(t('Cancel', 'Cancel')) ?></button>
         <button type="submit" class="btn btn-primary btn-interactive btn-shimmer" id="btnSubmitBooking"><?= e(t('Confirm & Book Service', 'Confirm & Book Service')) ?></button>
       </div>
-      <div style="margin-top: 1.25rem; text-align: center;">
-        <a href="<?= e(url('book.php')) ?>" class="small muted" style="color: var(--gold-champagne, #D4AF37); text-decoration: underline; font-weight: 500;">
+      <div class="dash-book-link-wrap">
+        <a href="<?= e(url('book.php')) ?>" class="small muted dash-book-link">
           <?= e(t('Or open full booking page', 'Or open full booking page')) ?> &rarr;
         </a>
       </div>

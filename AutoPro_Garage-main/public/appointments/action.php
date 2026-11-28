@@ -18,6 +18,7 @@ try {
             break;
 
         case 'manager_approve':
+            require_permission('appointments.manager_approve');
             AppointmentService::managerApprove($id, post('notes'));
             flash('success', 'Appointment approved by Manager. SMS notification sent to Receptionist and Customer.');
             redirect('appointments/');

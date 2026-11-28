@@ -163,13 +163,13 @@ ui_header('Dashboard', 'dashboard');
   </div>
   <div class="page-actions">
     <a class="btn btn-back-home btn-interactive" href="<?= e(url('index.php')) ?>" title="Back to public homepage">
-      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="vertical-align:text-bottom;margin-right:4px;"><path fill="currentColor" d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" class="icon-inline"><path fill="currentColor" d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
       <?= e(t('Back to Home', 'Back to Home')) ?>
     </a>
     <button class="btn btn-ghost theme-toggle dashboard-theme-toggle btn-interactive" type="button" aria-label="Switch theme" aria-pressed="false" title="Switch theme"><span aria-hidden="true">◐</span><span class="theme-toggle-label"><?= e(t('Theme', 'Theme')) ?></span></button>
     <?php if (can('payments.methods')): ?>
       <a class="btn btn-ghost btn-interactive" href="<?= e(url('payments/methods.php')) ?>" title="<?= e(t('Configure garage bank accounts and Telebirr', 'የጋራዡን የባንክ እና ቴሌብር ሂሳቦች ያዋቅሩ')) ?>">
-        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="vertical-align:text-bottom;margin-right:4px;"><path fill="currentColor" d="M11.5 1L2 6v2h19V6m-17 4v7h3v-7m4 0v7h3v-7m4 0v7h3v-7M2 19v2h19v-2H2z"/></svg>
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" class="icon-inline"><path fill="currentColor" d="M11.5 1L2 6v2h19V6m-17 4v7h3v-7m4 0v7h3v-7m4 0v7h3v-7M2 19v2h19v-2H2z"/></svg>
         <?= e(t('Bank & Telebirr Accounts', 'የባንክ እና ቴሌብር ሂሳቦች')) ?>
       </a>
     <?php endif; ?>
@@ -210,7 +210,7 @@ ui_header('Dashboard', 'dashboard');
   <a class="kpi-card tone-amber reveal-up card-interactive stagger-5" href="<?= e(url('invoices/?status=outstanding')) ?>"><div class="kpi-label"><?= e(t('Pending Payments', 'Pending Payments')) ?> (<?= e($currency) ?>)</div><div class="kpi-value"><?= e($currency.' '.number_format($pendingPayments,2)) ?></div><div class="kpi-sub"><?= $pendingCount ?> <?= e(t('unpaid/partially paid invoices (outstanding balance)', 'unpaid/partially paid invoices (outstanding balance)')) ?></div><div class="kpi-cmp trend-flat"><?= e(t('Not collected cash', 'Not collected cash')) ?></div></a>
 <?php endif; ?>
 <?php if ($pendingVerificationCount > 0): ?>
-  <a class="kpi-card tone-amber reveal-up card-interactive" style="border-left:4px solid #F59E0B;" href="<?= e(url('payments/verification.php')) ?>"><div class="kpi-label"><?= e(t('Verification Queue', 'የማረጋገጫ ረድፍ')) ?></div><div class="kpi-value" style="color:#F59E0B;"><?= $pendingVerificationCount ?></div><div class="kpi-sub"><?= e(t('Customer submissions awaiting review', 'Customer submissions awaiting review')) ?></div><div class="kpi-cmp trend-down"><?= e(t('Needs Audit', 'Needs Audit')) ?></div></a>
+  <a class="kpi-card tone-amber kpi-amber reveal-up card-interactive" href="<?= e(url('payments/verification.php')) ?>"><div class="kpi-label"><?= e(t('Verification Queue', 'የማረጋገጫ ረድፍ')) ?></div><div class="kpi-value kpi-amber-text"><?= $pendingVerificationCount ?></div><div class="kpi-sub"><?= e(t('Customer submissions awaiting review', 'Customer submissions awaiting review')) ?></div><div class="kpi-cmp trend-down"><?= e(t('Needs Audit', 'Needs Audit')) ?></div></a>
 <?php endif; ?>
 <?php if ($canInventory): ?>
   <a class="kpi-card tone-blue reveal-up card-interactive stagger-6" href="<?= e(url('inventory/')) ?>"><div class="kpi-label"><?= e(t('Inventory Value', 'Inventory Value')) ?> (<?= e($currency) ?>)</div><div class="kpi-value"><?= e($currency.' '.number_format($inv['value'],2)) ?></div><div class="kpi-sub"><?= e(t('Active stock at recorded unit cost', 'Active stock at recorded unit cost')) ?> · <?= $inv['items'] ?> <?= e(t('item types', 'item types')) ?></div><div class="kpi-cmp trend-flat"><?= $inv['available'] ?> <?= e(t('in stock', 'in stock')) ?> · <?= $inv['low'] ?> <?= e(t('low', 'low')) ?> · <?= $inv['out'] ?> <?= e(t('out', 'out')) ?></div></a>
@@ -241,49 +241,49 @@ ui_header('Dashboard', 'dashboard');
        ORDER BY display_order ASC"
   );
 ?>
-<div class="card reveal-up card-interactive" style="border:1px solid rgba(212,175,55,0.35);background:var(--card-bg,#1E293B);margin-bottom:28px;">
-  <div class="card-head" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+<div class="card reveal-up card-interactive dashboard-panel-gold">
+  <div class="card-head dashboard-head-flex">
     <div>
-      <span class="dashboard-eyebrow" style="color:var(--gold,#D4AF37);font-size:0.75rem;font-weight:700;letter-spacing:1px;text-transform:uppercase;">
+      <span class="dashboard-eyebrow dashboard-eyebrow-gold">
         <?= e(t('PAYMENT CONFIGURATION', 'የክፍያ ማዋቀሪያ')) ?>
       </span>
-      <h3 style="margin:2px 0 0 0;"><?= e(t('Garage Bank & Telebirr Accounts', 'የጋራዡ የባንክ እና የቴሌብር ሂሳቦች')) ?></h3>
+      <h3 class="dashboard-title-tight"><?= e(t('Garage Bank & Telebirr Accounts', 'የጋራዡ የባንክ እና የቴሌብር ሂሳቦች')) ?></h3>
       <span class="muted small"><?= e(t('Directly edit garage account numbers, merchant till codes, and account holder names.', 'የጋራዡን የባንክ ሂሳብ ቁጥሮች፣ የነጋዴ ቲል ኮዶችን እና የሂሳብ ባለቤት ስሞችን በቀጥታ ያስተካክሉ።')) ?></span>
     </div>
-    <div style="display:flex;gap:8px;">
+    <div class="dashboard-actions-flex">
       <a class="btn btn-primary btn-sm btn-interactive" href="<?= e(url('payments/methods.php')) ?>">
         <?= e(t('Manage All Payment Providers →', 'ሁሉንም የክፍያ መንገዶች አስተዳድር →')) ?>
       </a>
     </div>
   </div>
-  <div class="grid-3" style="gap:16px;margin-top:16px;">
+  <div class="grid-3 dashboard-gateway-grid">
     <?php foreach ($topMethods as $tm): 
       $rawId = $tm['account_number'] ?: ($tm['merchant_number'] ?: ($tm['till_number'] ?: ($tm['phone_number'] ?: '')));
       $idLabel = $tm['type'] === 'bank' ? t('Account No:', 'የሂሳብ ቁጥር:') : ($tm['type'] === 'mobile_money' ? t('Phone / Till:', 'ስልክ / ቲል:') : t('Payment Channel:', 'የክፍያ ቻናል:'));
     ?>
-    <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);border-radius:8px;padding:14px;position:relative;display:flex;flex-direction:column;justify-content:space-between;">
+    <div class="gateway-card">
       <div>
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
-          <strong style="font-size:1rem;color:var(--text,#fff);">
+        <div class="gateway-card-top">
+          <strong class="gateway-card-name">
             <?= e(current_lang() === 'am' && !empty($tm['name_am']) ? $tm['name_am'] : $tm['name']) ?>
           </strong>
-          <span class="badge <?= !empty($tm['is_active']) ? 'badge-active' : 'badge-inactive' ?>" style="font-size:0.75rem;">
+          <span class="badge <?= !empty($tm['is_active']) ? 'badge-active' : 'badge-inactive' ?> gateway-badge">
             <?= !empty($tm['is_active']) ? e(t('Active', 'ንቁ')) : e(t('Inactive', 'ቦዝኗል')) ?>
           </span>
         </div>
-        <div style="font-size:0.85rem;margin-bottom:4px;" class="muted">
+        <div class="gateway-row muted">
           <span><?= e(t('Account Name:', 'የሂሳብ ባለቤት:')) ?></span>
-          <strong style="color:var(--text,#fff);"><?= e($tm['account_name'] ?: 'ALPHA GARAGE PLC') ?></strong>
+          <strong class="gateway-account-name"><?= e($tm['account_name'] ?: 'ALPHA GARAGE PLC') ?></strong>
         </div>
-        <div style="font-size:0.85rem;margin-bottom:8px;">
+        <div class="gateway-account-row">
           <span class="muted"><?= e($idLabel) ?></span>
-          <span class="mono" style="font-weight:700;color:var(--gold,#D4AF37);letter-spacing:0.5px;">
+          <span class="mono gateway-account-number">
             <?= e($rawId ?: '—') ?>
           </span>
         </div>
       </div>
-      <div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.06);display:flex;justify-content:flex-end;">
-        <a href="<?= e(url('payments/methods.php?edit=' . (int)$tm['id'])) ?>" class="btn btn-ghost btn-sm" style="padding:4px 10px;font-size:0.8rem;">
+      <div class="gateway-card-foot">
+        <a href="<?= e(url('payments/methods.php?edit=' . (int)$tm['id'])) ?>" class="btn btn-ghost btn-sm gateway-edit-btn">
           ✏️ <?= e(t('Edit Account', 'ሂሳብ አስተካክል')) ?>
         </a>
       </div>
@@ -314,10 +314,10 @@ ui_header('Dashboard', 'dashboard');
   <div class="inv-stat card-interactive"><strong><?= e($currency.' '.number_format($inv['value'],2)) ?></strong><span><?= e(t('Inventory valuation', 'Inventory valuation')) ?></span></div>
 </div>
 <?php if ($adminPendingParts): ?>
-<div class="card reveal-up card-interactive mb-4" style="border-top: 4px solid #D4AF37;">
+<div class="card reveal-up card-interactive mb-4 dashboard-card-gold-top">
   <div class="card-head">
     <div>
-      <h3 style="display:flex; align-items:center; gap:8px;">
+      <h3 class="dashboard-card-title">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#D4AF37" stroke-width="2" aria-hidden="true"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
         <?= e(t('Operations Approval & Removal Queue', 'Operations Approval & Removal Queue')) ?>
       </h3>
@@ -354,7 +354,7 @@ ui_header('Dashboard', 'dashboard');
             <td>
               <strong><?= e($pr['part_name']) ?></strong> <span class="muted small"><code><?= e($pr['sku']) ?></code></span>
               <?php if ($pr['note']): ?>
-                <div class="muted small" style="font-style:italic;">“<?= e($pr['note']) ?>”</div>
+                <div class="muted small dashboard-note-quote">“<?= e($pr['note']) ?>”</div>
               <?php endif; ?>
             </td>
             <td class="num"><strong><?= (int)$pr['quantity'] ?></strong> <?= e($pr['unit']) ?></td>

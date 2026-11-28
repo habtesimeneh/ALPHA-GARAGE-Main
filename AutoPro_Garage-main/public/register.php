@@ -222,15 +222,15 @@ $sliderImages = [
       <!-- Full Name -->
       <div class="luxury-field">
         <label class="luxury-label" for="full_name">
-          <span><?= e(t('Full Name', 'Full Name')) ?> <span class="req">*</span></span>
+          <span><?= e(t('Full Name', 'Full Name')) ?> <span class="req" aria-hidden="true">*</span><span class="sr-only"><?= e(t('(required)', '(required)')) ?></span></span>
         </label>
         <div class="luxury-input-wrapper">
           <input class="luxury-input" id="full_name" name="full_name" type="text"
                  value="<?= e($v['full_name']) ?>" required maxlength="120"
-                 placeholder="e.g. Dawit Tadesse">
+                 placeholder="e.g. Dawit Tadesse"<?= !empty($errors['full_name']) ? ' aria-invalid="true" aria-describedby="err_full_name"' : '' ?>>
         </div>
         <?php if (!empty($errors['full_name'])): ?>
-          <small class="auth-field-error"><?= e($errors['full_name']) ?></small>
+          <small class="auth-field-error" id="err_full_name"><?= e($errors['full_name']) ?></small>
         <?php endif; ?>
       </div>
 
@@ -238,29 +238,29 @@ $sliderImages = [
       <div class="auth-form-grid">
         <div class="luxury-field">
           <label class="luxury-label" for="email">
-            <span><?= e(t('Email', 'Email')) ?> <span class="req">*</span></span>
+            <span><?= e(t('Email', 'Email')) ?> <span class="req" aria-hidden="true">*</span><span class="sr-only"><?= e(t('(required)', '(required)')) ?></span></span>
           </label>
           <div class="luxury-input-wrapper">
             <input class="luxury-input" id="email" name="email" type="email"
                    value="<?= e($v['email']) ?>" required maxlength="150"
-                   placeholder="name@example.com">
+                   placeholder="name@example.com"<?= !empty($errors['email']) ? ' aria-invalid="true" aria-describedby="err_email"' : '' ?>>
           </div>
           <?php if (!empty($errors['email'])): ?>
-            <small class="auth-field-error"><?= e($errors['email']) ?></small>
+            <small class="auth-field-error" id="err_email"><?= e($errors['email']) ?></small>
           <?php endif; ?>
         </div>
 
         <div class="luxury-field">
           <label class="luxury-label" for="phone">
-            <span><?= e(t('Phone', 'Phone')) ?> <span class="req">*</span></span>
+            <span><?= e(t('Phone', 'Phone')) ?> <span class="req" aria-hidden="true">*</span><span class="sr-only"><?= e(t('(required)', '(required)')) ?></span></span>
           </label>
           <div class="luxury-input-wrapper">
             <input class="luxury-input" id="phone" name="phone" type="tel"
                    value="<?= e($v['phone']) ?>" maxlength="30"
-                   placeholder="+251 9..." required>
+                   placeholder="+251 9..." required<?= !empty($errors['phone']) ? ' aria-invalid="true" aria-describedby="err_phone"' : '' ?>>
           </div>
           <?php if (!empty($errors['phone'])): ?>
-            <small class="auth-field-error"><?= e($errors['phone']) ?></small>
+            <small class="auth-field-error" id="err_phone"><?= e($errors['phone']) ?></small>
           <?php endif; ?>
         </div>
       </div>
@@ -268,28 +268,28 @@ $sliderImages = [
       <!-- Username -->
       <div class="luxury-field">
         <label class="luxury-label" for="username">
-          <span><?= e(t('Username', 'Username')) ?> <span class="req">*</span></span>
+          <span><?= e(t('Username', 'Username')) ?> <span class="req" aria-hidden="true">*</span><span class="sr-only"><?= e(t('(required)', '(required)')) ?></span></span>
         </label>
         <div class="luxury-input-wrapper">
           <input class="luxury-input" id="username" name="username" type="text"
                  value="<?= e($v['username']) ?>" required minlength="3" maxlength="50"
-                 placeholder="<?= e(t('Choose a unique username', 'Choose a unique username')) ?>">
+                 placeholder="<?= e(t('Choose a unique username', 'Choose a unique username')) ?>"<?= !empty($errors['username']) ? ' aria-invalid="true" aria-describedby="err_username"' : '' ?>>
         </div>
         <?php if (!empty($errors['username'])): ?>
-          <small class="auth-field-error"><?= e($errors['username']) ?></small>
+          <small class="auth-field-error" id="err_username"><?= e($errors['username']) ?></small>
         <?php endif; ?>
       </div>
 
       <!-- Password & Strength Meter -->
       <div class="luxury-field">
         <label class="luxury-label" for="password">
-          <span><?= e(t('Password', 'Password')) ?> <span class="req">*</span></span>
+          <span><?= e(t('Password', 'Password')) ?> <span class="req" aria-hidden="true">*</span><span class="sr-only"><?= e(t('(required)', '(required)')) ?></span></span>
         </label>
         <div class="luxury-input-wrapper">
           <input class="luxury-input has-toggle" id="password" name="password"
                  type="password" required autocomplete="new-password"
                  minlength="10" placeholder="<?= e(t('Minimum 10 characters with numbers & symbols', 'Minimum 10 characters with numbers & symbols')) ?>"
-                 data-strength-target="true">
+                 data-strength-target="true"<?= !empty($errors['password']) ? ' aria-invalid="true" aria-describedby="err_password"' : '' ?>>
           <button type="button" class="toggle-password" data-target="password"
                   aria-label="Toggle password visibility" title="Show password">👁</button>
         </div>
@@ -300,31 +300,31 @@ $sliderImages = [
           <div id="password-strength-label" class="strength-label"></div>
         </div>
         <?php if (!empty($errors['password'])): ?>
-          <small class="auth-field-error"><?= e($errors['password']) ?></small>
+          <small class="auth-field-error" id="err_password"><?= e($errors['password']) ?></small>
         <?php endif; ?>
       </div>
 
       <!-- Confirm Password -->
       <div class="luxury-field">
         <label class="luxury-label" for="password_confirm">
-          <span><?= e(t('Confirm Password', 'Confirm Password')) ?> <span class="req">*</span></span>
+          <span><?= e(t('Confirm Password', 'Confirm Password')) ?> <span class="req" aria-hidden="true">*</span><span class="sr-only"><?= e(t('(required)', '(required)')) ?></span></span>
         </label>
         <div class="luxury-input-wrapper">
           <input class="luxury-input has-toggle" id="password_confirm" name="password_confirm"
                  type="password" required autocomplete="new-password"
-                 placeholder="<?= e(t('Re-enter your password', 'Re-enter your password')) ?>">
+                 placeholder="<?= e(t('Re-enter your password', 'Re-enter your password')) ?>"<?= !empty($errors['password_confirm']) ? ' aria-invalid="true" aria-describedby="err_password_confirm"' : '' ?>>
           <button type="button" class="toggle-password" data-target="password_confirm"
                   aria-label="Toggle password visibility" title="Show password">👁</button>
         </div>
         <?php if (!empty($errors['password_confirm'])): ?>
-          <small class="auth-field-error"><?= e($errors['password_confirm']) ?></small>
+          <small class="auth-field-error" id="err_password_confirm"><?= e($errors['password_confirm']) ?></small>
         <?php endif; ?>
       </div>
 
       <!-- Terms & Privacy Agreement -->
       <div class="luxury-field auth-terms-field">
         <label class="luxury-checkbox-label auth-terms-label">
-          <input type="checkbox" name="terms" value="1" class="luxury-checkbox auth-terms-checkbox" required>
+          <input type="checkbox" name="terms" value="1" class="luxury-checkbox auth-terms-checkbox" required<?= !empty($errors['terms']) ? ' aria-invalid="true" aria-describedby="err_terms"' : '' ?>>
           <span class="auth-terms-copy">
             <?= e(t('I have read and agree to the', 'I have read and agree to the')) ?> 
             <a href="<?= e(url('terms.php')) ?>" target="_blank" rel="noopener" class="auth-terms-link"><?= e(t('Terms of Service', 'Terms of Service')) ?></a> 
@@ -333,7 +333,7 @@ $sliderImages = [
           </span>
         </label>
         <?php if (!empty($errors['terms'])): ?>
-          <small class="auth-field-error"><?= e($errors['terms']) ?></small>
+          <small class="auth-field-error" id="err_terms"><?= e($errors['terms']) ?></small>
         <?php endif; ?>
       </div>
 

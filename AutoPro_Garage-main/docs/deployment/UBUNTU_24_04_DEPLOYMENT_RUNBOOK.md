@@ -155,7 +155,7 @@ Layout Architecture:
 │       ├── scripts/
 │       └── storage/ -> /var/www/alpha-garage/shared/storage/
 ├── shared/
-│   ├── .env
+│   ├── local.php            <-- machine secrets (not web-readable)
 │   ├── storage/
 │   │   ├── logs/
 │   │   ├── uploads/
@@ -164,7 +164,6 @@ Layout Architecture:
 │   │   ├── backups/
 │   │   ├── mail_spool/
 │   │   └── rate_limits/
-│   └── .env
 └── current -> /var/www/alpha-garage/releases/alpha-garage-v1.0.3-staging/
 ```
 
@@ -182,34 +181,78 @@ sudo tar -xzf /tmp/alpha-garage-v1.0.3-staging.tar.gz -C /var/www/alpha-garage/r
 sudo ln -sfn /var/www/alpha-garage/releases/alpha-garage-v1.0.3-staging /var/www/alpha-garage/current
 ```
 
-### 4.4 Configure Shared Storage & Secrets (`.env`)
+### 4.4 Configure Shared Storage & Secrets (`local.php` or PHP-FPM env)
+> **Important:** this application does **not** load `.env` files. Configuration comes from
+> `getenv('GMS_*' / 'SMTP_*')` or the git-ignored `app/config/local.php`.
+> `.env.example` is retained only as a reference list; copying it to `.env` has no effect.
+
 ```bash
 # Link shared storage into current release
 sudo rm -rf /var/www/alpha-garage/current/storage
 sudo ln -sfn /var/www/alpha-garage/shared/storage /var/www/alpha-garage/current/storage
 
-# Initialize shared .env from example template
-if [ ! -f /var/www/alpha-garage/shared/.env ]; then
-    sudo cp /var/www/alpha-garage/current/.env.example /var/www/alpha-garage/shared/.env
+# Create the machine-local configuration from the shipped example
+if [ ! -f /var/www/alpha-garage/shared/local.php ]; then
+    sudo cp /var/www/alpha-garage/current/app/config/local.php.example /var/www/alpha-garage/shared/local.php
 fi
-sudo ln -sfn /var/www/alpha-garage/shared/.env /var/www/alpha-garage/current/.env
+sudo ln -sfn /var/www/alpha-garage/shared/local.php /var/www/alpha-garage/current/app/config/local.php
+sudo chown root:www-data /var/www/alpha-garage/shared/local.php
+sudo chmod 640 /var/www/alpha-garage/shared/local.php
 ```
 
-Configure `/var/www/alpha-garage/shared/.env` with production secrets:
+Set the real values in `/var/www/alpha-garage/shared/local.php`:
+```php
+<?php
+return [
+    'host' => '127.0.0.1',          // TCP loopback; keep in sync with least_privilege.sql
+    'port' => 3306,
+    'name' => 'garage_management_system',
+    'user' => 'garage_app',
+    'pass' => 'SECURE_LONG_RANDOM_APP_PASSWORD',
+    'tz'   => '+03:00',
+    'app_url' => 'https://garage.example.com',
+    'mail' => [
+        'host' => 'smtp.example.com',
+        'port' => 587,
+        'user' => 'alerts@garage.example.com',
+        'pass' => 'SECURE_SMTP_PASSWORD',
+        'from_email' => 'no-reply@garage.example.com',
+        'from_name'  => 'Alpha Garage',
+        'encryption' => 'tls',
+    ],
+];
+```
+
+Alternative: keep secrets out of the document root entirely and inject them through the
+PHP-FPM pool (recommended when the host manages FPM). Add to `/etc/php/8.3/fpm/pool.d/www.conf`
+and run `systemctl reload php8.3-fpm`:
 ```ini
-APP_ENV=production
-APP_DEBUG=false
-APP_URL=https://garage.example.com
-
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_NAME=garage_management_system
-DB_USER=garage_app
-DB_PASS=SECURE_LONG_RANDOM_APP_PASSWORD
-
-# Security encryption key (32 bytes hex)
-APP_KEY=GENERATE_64_CHAR_HEX_KEY
+env[GMS_DB_HOST] = 127.0.0.1
+env[GMS_DB_PORT] = 3306
+env[GMS_DB_NAME] = garage_management_system
+env[GMS_DB_USER] = garage_app
+env[GMS_DB_PASS] = SECURE_LONG_RANDOM_APP_PASSWORD
+env[GMS_DB_TZ] = +03:00
+env[GMS_APP_URL] = https://garage.example.com
+env[GMS_ENCRYPTION_KEY] = GENERATE_64_CHAR_HEX_KEY
+env[SMTP_HOST] = smtp.example.com
+env[SMTP_PORT] = 587
+env[SMTP_USERNAME] = alerts@garage.example.com
+env[SMTP_PASSWORD] = SECURE_SMTP_PASSWORD
+env[SMTP_FROM_EMAIL] = no-reply@garage.example.com
 ```
+Verify the values actually reach PHP before continuing:
+```bash
+sudo -u www-data php -r 'var_dump(getenv("GMS_DB_HOST"), getenv("GMS_APP_URL"));'
+```
+
+Notes:
+- `GMS_APP_URL` must be HTTPS and **must not** have a trailing slash.
+- `GMS_DEBUG=false` is the production default; never enable it on staging or production.
+- Generate `GMS_ENCRYPTION_KEY` with `php -r 'echo bin2hex(random_bytes(32)), PHP_EOL;'`
+  and store it in a password manager. Losing it makes encrypted backups unrecoverable.
+- `GMS_MIGRATION_DB_USER` / `GMS_MIGRATION_DB_PASS` are CLI-only migration overrides,
+  not web runtime settings.
 
 ### 4.5 Set Strict Filesystem Permissions
 ```bash
@@ -224,7 +267,10 @@ sudo find /var/www/alpha-garage -type f -exec chmod 644 {} \;
 
 # Private storage & logs: strict 770
 sudo chmod -R 770 /var/www/alpha-garage/shared/storage
-sudo chmod 600 /var/www/alpha-garage/shared/.env
+
+# Secrets file: readable by the web user only
+sudo chown root:www-data /var/www/alpha-garage/shared/local.php
+sudo chmod 640 /var/www/alpha-garage/shared/local.php
 ```
 
 ---
@@ -234,9 +280,10 @@ sudo chmod 600 /var/www/alpha-garage/shared/.env
 *Prerequisite: Release files extracted in `/var/www/alpha-garage/current` (Section 4).*
 
 ### 5.1 Import Base Schema
-Imported using the `garage_migrator` administrative account:
+Imported using the `garage_migrator` administrative account over TCP (the account is
+created for `@'127.0.0.1'`, so the socket-based `localhost` host would not match):
 ```bash
-mysql -u garage_migrator -p garage_management_system < /var/www/alpha-garage/current/database/database.sql
+mysql -h 127.0.0.1 --protocol=TCP -u garage_migrator -p garage_management_system < /var/www/alpha-garage/current/database/database.sql
 ```
 
 ### 5.2 Execute Forward Migrations
@@ -248,20 +295,27 @@ php /var/www/alpha-garage/current/database/migrate.php
 ```
 
 ### 5.3 Apply Least-Privilege Grants & Payment Immutability Triggers
-Executed by root DBA to lock down runtime permissions and enforce append-only payment tables:
+Executed once by a root DBA. **Before running, replace all three placeholder passwords**
+in `database/least_privilege.sql` with different high-entropy secrets. The script creates
+`garage_app`, `garage_migrator` and `garage_backup` for `@'127.0.0.1'`:
 ```bash
 sudo mysql -u root -p < /var/www/alpha-garage/current/database/least_privilege.sql
 ```
+Use the same `garage_app` password in `local.php` / the FPM pool. Never place the
+migrator or backup password in the web runtime configuration.
 
 ### 5.4 Provision Initial Master Administrator
 ```bash
 cd /var/www/alpha-garage/current
-sudo -u www-data php scripts/create_admin.php \
+sudo -u www-data env GMS_ADMIN_PASSWORD='YOUR_STRONG_MASTER_PASSWORD' \
+    php scripts/create_admin.php \
     --username=admin \
     --email=admin@alphagarage.et \
-    --name="Master Administrator" \
-    --password="YOUR_STRONG_MASTER_PASSWORD"
+    --name="Master Administrator"
 ```
+`--password` on the command line is rejected on purpose (it would leak through shell
+history, process listings and CI logs). For interactive provisioning, omit
+`GMS_ADMIN_PASSWORD` and answer the hidden prompt instead.
 
 ---
 
@@ -313,7 +367,9 @@ Create `/etc/apache2/sites-available/alpha-garage.conf`:
     SSLSessionTickets off
 
     # Security Headers
-    Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+    # Enable HSTS only AFTER the certificate is verified from an external client and
+    # every subdomain is HTTPS-capable. Start with a short max-age, then raise it.
+    # Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
     Header always set X-Frame-Options "DENY"
     Header always set X-Content-Type-Options "nosniff"
     Header always set Referrer-Policy "same-origin"

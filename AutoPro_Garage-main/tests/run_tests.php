@@ -140,6 +140,44 @@ check('Receptionist CAN open customers', http('GET', 'customers/', [], $recJar)[
 check('Unauthorised attempts are written to the audit log', auditCount('authorization_denied', 'denied') >= $before + 6);
 check('Accountant sees the financial report list but not audit report', ($x = http('GET', 'reports/?report=audit', [], $accJar))['code'] === 403);
 
+section('4b. Appointment manager approval RBAC');
+$aptCust = (int) Database::value('SELECT id FROM customers WHERE is_active = 1 ORDER BY id LIMIT 1');
+$aptVeh = (int) Database::value('SELECT id FROM vehicles WHERE customer_id = ? ORDER BY id LIMIT 1', [$aptCust]);
+$aptAdminId = (int) Database::value("SELECT id FROM users WHERE username = 'admin'");
+$rbacAptId = Database::insert(
+    'INSERT INTO appointments (appointment_number, customer_id, vehicle_id, appointment_date, appointment_time, status, workflow_stage, problem_description, created_by) VALUES (?,?,?,?,?,?,?,?,?)',
+    ['APT-RBAC-' . substr(bin2hex(random_bytes(3)), 0, 6), $aptCust, $aptVeh, date('Y-m-d'), '09:00:00', 'scheduled', 'pending_manager', 'RBAC test appointment', $aptAdminId]
+);
+$aptStage = static fn(): string => (string) Database::value('SELECT workflow_stage FROM appointments WHERE id = ?', [$rbacAptId]);
+check('Test appointment created in pending_manager stage', $rbacAptId > 0 && $aptStage() === 'pending_manager');
+$deniedBefore = auditCount('authorization_denied', 'denied');
+$r = post_to($recJar, 'appointments/', 'appointments/action.php', ['action' => 'manager_approve', 'id' => $rbacAptId, 'notes' => 'unauthorised']);
+check('Receptionist cannot approve a booking (direct POST → 403)', $r['code'] === 403);
+check('Receptionist denial leaves workflow stage unchanged', $aptStage() === 'pending_manager');
+$r = post_to($mecJar, 'dashboard.php', 'appointments/action.php', ['action' => 'manager_approve', 'id' => $rbacAptId, 'notes' => 'unauthorised']);
+check('Mechanic cannot approve a booking (direct POST → 403)', $r['code'] === 403);
+check('Mechanic denial leaves workflow stage unchanged', $aptStage() === 'pending_manager');
+$anonNoToken = http('POST', 'appointments/action.php', ['action' => 'manager_approve', 'id' => $rbacAptId]);
+check('Unauthenticated POST without CSRF token is rejected (419)', $anonNoToken['code'] === 419);
+$anonJar = tempnam(sys_get_temp_dir(), 'gms');
+$anonPage = http('GET', 'login.php', [], $anonJar);
+$anonPost = http('POST', 'appointments/action.php', ['_csrf' => token($anonPage['body']), 'action' => 'manager_approve', 'id' => $rbacAptId], $anonJar);
+check('Unauthenticated direct POST with a valid session token redirects to login', $anonPost['code'] === 302 && str_contains($anonPost['loc'], 'login.php'));
+check('Denied approval attempts are audited', auditCount('authorization_denied', 'denied') >= $deniedBefore + 2);
+$noToken = http('POST', 'appointments/action.php', ['action' => 'manager_approve', 'id' => $rbacAptId], $adminJar);
+check('Admin POST without CSRF token is rejected (419)', $noToken['code'] === 419);
+$forged = http('POST', 'appointments/action.php', ['_csrf' => 'deadbeef', 'action' => 'manager_approve', 'id' => $rbacAptId], $adminJar);
+check('Admin POST with a forged CSRF token is rejected (419)', $forged['code'] === 419);
+check('CSRF-rejected approvals leave workflow stage unchanged', $aptStage() === 'pending_manager');
+$ok = post_to($adminJar, 'appointments/', 'appointments/action.php', ['action' => 'manager_approve', 'id' => $rbacAptId, 'notes' => 'Approved by RBAC test']);
+check('Administrator holding the permission approves the booking', $ok['code'] === 302 && str_contains($ok['loc'], 'appointments/'));
+$aptAfter = Database::one('SELECT workflow_stage, status, manager_approved_by FROM appointments WHERE id = ?', [$rbacAptId]);
+check('Approval persisted (manager_approved, confirmed, approver recorded)',
+    $aptAfter !== null && $aptAfter['workflow_stage'] === 'manager_approved'
+    && $aptAfter['status'] === 'confirmed' && (int) $aptAfter['manager_approved_by'] > 0);
+check('Successful approval is audited', auditCount('appointment_manager_approved') >= 1);
+Database::run('DELETE FROM appointments WHERE id = ?', [$rbacAptId]);
+
 section('5. IDOR (object-level access)');
 $mech1 = (int) Database::value("SELECT m.id FROM mechanics m JOIN users u ON u.id = m.user_id WHERE u.username = 'mechanic1'");
 $mech2 = (int) Database::value("SELECT m.id FROM mechanics m JOIN users u ON u.id = m.user_id WHERE u.username = 'mechanic2'");
@@ -355,6 +393,43 @@ NotificationService::notifyUser($adminUid, 'Test Notification', 'This is an ente
 $unread = NotificationService::unreadForCurrentUser();
 check('NotificationService creates and fetches alerts', count($unread) >= 0);
 
+section('10b. Notification ownership (markRead)');
+$recUid = (int) Database::value("SELECT id FROM users WHERE username = 'reception'");
+$adminNotif = NotificationService::create($adminUid, null, 'Private admin alert', 'Only admin should read this.');
+$recNotif = NotificationService::create($recUid, null, 'Private reception alert', 'Only reception should read this.');
+$roleNotif = NotificationService::create(null, 'receptionist', 'Reception role alert', 'Role broadcast.');
+$globalNotif = NotificationService::create(null, null, 'Global alert', 'Everyone sees this.');
+
+$_SESSION['uid'] = $recUid; current_user(true);
+NotificationService::markRead($adminNotif);
+check('Service-layer markRead refuses a notification owned by another user',
+    (int) Database::value('SELECT is_read FROM notifications WHERE id = ?', [$adminNotif]) === 0);
+NotificationService::markRead($recNotif);
+check('Service-layer markRead marks the signed-in user\'s own notification',
+    (int) Database::value('SELECT is_read FROM notifications WHERE id = ?', [$recNotif]) === 1);
+check('Successful mark-read is audited', auditCount('notification_marked_read') >= 1);
+
+$r = post_to($recJar, 'notifications/', 'notifications/mark_read.php', ['id' => $adminNotif]);
+check('Receptionist marking another user\'s notification gets the generic redirect', $r['code'] === 302 && str_contains($r['loc'], 'notifications/'));
+check('Receptionist attempt leaves the administrator\'s notification unread',
+    (int) Database::value('SELECT is_read FROM notifications WHERE id = ?', [$adminNotif]) === 0);
+check('Cross-user attempt does not disclose existence (no 403/404)', $r['code'] === 302 && !str_contains($r['body'], 'not found') && !str_contains($r['body'], 'permission'));
+
+$r = post_to($recJar, 'notifications/', 'notifications/mark_read.php', ['id' => $roleNotif]);
+check('Receptionist can mark a notification addressed to their role',
+    (int) Database::value('SELECT is_read FROM notifications WHERE id = ?', [$roleNotif]) === 1);
+$r = post_to($recJar, 'notifications/', 'notifications/mark_read.php', ['id' => $globalNotif]);
+check('Receptionist can mark a global broadcast',
+    (int) Database::value('SELECT is_read FROM notifications WHERE id = ?', [$globalNotif]) === 1);
+
+$adminNotif2 = NotificationService::create($adminUid, null, 'Second admin alert', 'Still admin-only.');
+$r = post_to($recJar, 'notifications/', 'notifications/mark_read.php', []);
+check('Mark-all for receptionist leaves administrator notifications unread',
+    (int) Database::value('SELECT is_read FROM notifications WHERE id = ?', [$adminNotif2]) === 0);
+Database::run('DELETE FROM notifications WHERE id IN (?,?,?,?)', [$adminNotif, $recNotif, $roleNotif, $globalNotif]);
+Database::run('DELETE FROM notifications WHERE id = ?', [$adminNotif2]);
+unset($_SESSION['uid']); current_user(true);
+
 section('11. Password Recovery System (Request, Hashing, Single-Use & Reset)');
 // Setup test user for password recovery
 $testEmail = 'recovery.tester.' . time() . '@example.com';
@@ -400,7 +475,7 @@ check('Used token cannot be reused', PasswordResetService::validateToken($rawTok
 
 // Verify authentication with new credentials works (real HTTP flow; CLI sessions cannot regenerate after output)
 [, $loginNew] = login($testUsername, $newPass);
-check('Login with NEW password succeeds', $loginNew['code'] === 302 && str_contains($loginNew['loc'], 'index.php'));
+check('Login with NEW password succeeds', $loginNew['code'] === 302 && str_contains($loginNew['loc'], 'dashboard.php'));
 
 // Verify old password no longer works
 [, $loginOld] = login($testUsername, $oldPass);

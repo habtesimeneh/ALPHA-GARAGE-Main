@@ -58,7 +58,7 @@ function ui_header(string $title, string $active = '', array $opts = []): void
 <title><?= e($title) ?> · <?= e($garage) ?></title>
 <link rel="icon" href="<?= e(asset('images/logo.svg')) ?>" type="image/svg+xml">
 <meta name="theme-color" content="#0B2E1B">
-<?= css_links() ?></head>
+<?= css_links(array_values(array_filter((array) ($opts['styles'] ?? []), 'is_string'))) ?></head>
 <body class="<?= $bare ? 'auth-body' : 'app-body' ?>">
 <a class="skip-link" href="#content"><?= e(t('Skip to main content', 'Skip to main content')) ?></a>
 <div id="toast-root" class="toast-root" aria-live="polite" data-flash="<?= e(json_encode($flash, JSON_UNESCAPED_UNICODE)) ?>"></div>
@@ -122,14 +122,14 @@ function ui_header(string $title, string $active = '', array $opts = []): void
       <div class="topbar-right">
         <?= lang_switcher_html() ?>
         <a class="btn btn-back-home btn-sm topbar-home-btn" href="<?= e(url('index.php')) ?>" title="Back to public homepage">
-          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="vertical-align:text-bottom;margin-right:4px;"><path fill="currentColor" d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
-          <?= e(t('Back to Home', 'Back to Home')) ?>
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" class="icon-inline"><path fill="currentColor" d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+          <span class="topbar-home-label"><?= e(t('Back to Home', 'Back to Home')) ?></span>
         </a>
         <button class="icon-btn theme-toggle" type="button" aria-label="Switch to dark theme" aria-pressed="false" title="Switch theme">
           <span aria-hidden="true">◐</span>
         </button>
         <span class="today" title="<?= e(is_amharic() ? 'የኢትዮጵያ ዘመን አቆጣጠር' : 'Ethiopian & Gregorian Calendar') ?>">
-          <svg class="today-cal-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="vertical-align:text-bottom;margin-right:4px;"><path fill="currentColor" d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2z"/></svg>
+          <svg class="today-cal-icon icon-inline" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2z"/></svg>
           <?= e(ethiopian_today('today', is_amharic() ? 'am' : 'en')) ?>
         </span>
         <?php if (can('inventory.view')): $lowCount = count(InventoryService::lowStock(99)); ?>
@@ -201,7 +201,7 @@ function ui_footer(): void
 </div>
 <?php endif; ?>
 <div class="modal-backdrop" id="modal" hidden>
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" aria-describedby="modal-text">
     <h3 id="modal-title"><?= e(t('Please confirm', 'Please confirm')) ?></h3>
     <p id="modal-text"></p>
     <div class="modal-actions"><button class="btn btn-ghost" type="button" id="modal-cancel"><?= e(t('Cancel', 'Cancel')) ?></button><button class="btn btn-primary" type="button" id="modal-ok"><?= e(t('Confirm', 'Confirm')) ?></button></div>
@@ -226,60 +226,89 @@ function page_header(string $title, string $subtitle = '', string $actionsHtml =
        . ($actionsHtml !== '' ? '<div class="page-actions">' . $actionsHtml . '</div>' : '') . '</div>';
 }
 
+/** Builds the aria attributes that tie a field to its stable error and help ids. */
+function field_aria(string $id, string $err, string $help = '', array $attrs = []): string
+{
+    $described = [];
+    if ($err !== '') { $described[] = $id . '-error'; }
+    if ($help !== '') { $described[] = $id . '-help'; }
+    $aria = $err !== '' ? ' aria-invalid="true"' : '';
+    if ($described) { $aria .= ' aria-describedby="' . e(implode(' ', $described)) . '"'; }
+    if (isset($attrs['required'])) { $aria .= ' aria-required="true"'; }
+    return $aria;
+}
+
+function field_required_marker(array $attrs): string
+{
+    return isset($attrs['required'])
+        ? ' <span class="req" aria-hidden="true">*</span><span class="sr-only">' . e(t('(required)', '(required)')) . '</span>'
+        : '';
+}
+
 function form_input(string $name, string $label, mixed $value = '', array $errors = [], array $attrs = []): void
 {
     $type = $attrs['type'] ?? 'text';
     unset($attrs['type']);
     $help = $attrs['help'] ?? ''; unset($attrs['help']);
+    $id = isset($attrs['id']) ? (string) $attrs['id'] : 'f_' . $name; unset($attrs['id']);
     $a = '';
     foreach ($attrs as $k => $v) {
         $a .= $v === true ? ' ' . e($k) : ' ' . e($k) . '="' . e($v) . '"';
     }
-    $err = $errors[$name] ?? '';
-    $id = 'f_' . $name;
-    echo '<div class="field' . ($err ? ' has-error' : '') . '"><label for="' . e($id) . '">' . e(t($label, $label))
-       . (isset($attrs['required']) ? ' <span class="req">*</span>' : '') . '</label>';
-    
+    $err = trim((string) ($errors[$name] ?? ''));
+    $aria = field_aria($id, $err, $help, $attrs);
+    echo '<div class="field' . ($err !== '' ? ' has-error' : '') . '"><label for="' . e($id) . '">' . e(t($label, $label))
+       . field_required_marker($attrs) . '</label>';
+
     if ($type === 'password') {
         echo '<div class="password-input-wrap">'
-           . '<input class="input password-input" id="' . e($id) . '" name="' . e($name) . '" type="password" value="' . e($value) . '"' . $a . '>'
+           . '<input class="input password-input" id="' . e($id) . '" name="' . e($name) . '" type="password" value="' . e($value) . '"' . $aria . $a . '>'
            . '<button type="button" class="toggle-password" data-target="' . e($id) . '" aria-label="Toggle password visibility" title="Toggle visibility">👁</button>'
            . '</div>';
     } else {
-        echo '<input class="input" id="' . e($id) . '" name="' . e($name) . '" type="' . e($type) . '" value="' . e($value) . '"' . $a . '>';
+        echo '<input class="input" id="' . e($id) . '" name="' . e($name) . '" type="' . e($type) . '" value="' . e($value) . '"' . $aria . $a . '>';
     }
 
-    echo ($help ? '<small class="help">' . e(t($help, $help)) . '</small>' : '')
-       . '<div class="field-error">' . e($err) . '</div></div>';
+    echo ($help ? '<small class="help" id="' . e($id) . '-help">' . e(t($help, $help)) . '</small>' : '')
+       . '<div class="field-error" id="' . e($id) . '-error">' . e($err) . '</div></div>';
 }
 
 function form_textarea(string $name, string $label, mixed $value = '', array $errors = [], array $attrs = []): void
 {
+    $help = $attrs['help'] ?? ''; unset($attrs['help']);
+    $id = isset($attrs['id']) ? (string) $attrs['id'] : 'f_' . $name; unset($attrs['id']);
     $a = '';
     foreach ($attrs as $k => $v) {
         $a .= $v === true ? ' ' . e($k) : ' ' . e($k) . '="' . e($v) . '"';
     }
-    $err = $errors[$name] ?? '';
-    echo '<div class="field' . ($err ? ' has-error' : '') . '"><label for="f_' . e($name) . '">' . e(t($label, $label))
-       . (isset($attrs['required']) ? ' <span class="req">*</span>' : '') . '</label>'
-       . '<textarea class="input" id="f_' . e($name) . '" name="' . e($name) . '" rows="3"' . $a . '>' . e($value) . '</textarea>'
-       . '<div class="field-error">' . e($err) . '</div></div>';
+    $err = trim((string) ($errors[$name] ?? ''));
+    $aria = field_aria($id, $err, $help, $attrs);
+    echo '<div class="field' . ($err !== '' ? ' has-error' : '') . '"><label for="' . e($id) . '">' . e(t($label, $label))
+       . field_required_marker($attrs) . '</label>'
+       . '<textarea class="input" id="' . e($id) . '" name="' . e($name) . '" rows="3"' . $aria . $a . '>' . e($value) . '</textarea>'
+       . ($help ? '<small class="help" id="' . e($id) . '-help">' . e(t($help, $help)) . '</small>' : '')
+       . '<div class="field-error" id="' . e($id) . '-error">' . e($err) . '</div></div>';
 }
 
 /** @param array<string,string> $options value => label */
 function form_select(string $name, string $label, array $options, mixed $selected = '', array $errors = [], array $attrs = []): void
 {
+    $help = $attrs['help'] ?? ''; unset($attrs['help']);
+    $id = isset($attrs['id']) ? (string) $attrs['id'] : 'f_' . $name; unset($attrs['id']);
     $a = '';
     foreach ($attrs as $k => $v) {
         $a .= $v === true ? ' ' . e($k) : ' ' . e($k) . '="' . e($v) . '"';
     }
-    $err = $errors[$name] ?? '';
-    echo '<div class="field' . ($err ? ' has-error' : '') . '"><label for="f_' . e($name) . '">' . e(t($label, $label))
-       . (isset($attrs['required']) ? ' <span class="req">*</span>' : '') . '</label><select class="input" id="f_' . e($name) . '" name="' . e($name) . '"' . $a . '>';
+    $err = trim((string) ($errors[$name] ?? ''));
+    $aria = field_aria($id, $err, $help, $attrs);
+    echo '<div class="field' . ($err !== '' ? ' has-error' : '') . '"><label for="' . e($id) . '">' . e(t($label, $label))
+       . field_required_marker($attrs) . '</label><select class="input" id="' . e($id) . '" name="' . e($name) . '"' . $aria . $a . '>';
     foreach ($options as $v => $l) {
         echo '<option value="' . e($v) . '"' . ((string) $v === (string) $selected ? ' selected' : '') . '>' . e(t($l, $l)) . '</option>';
     }
-    echo '</select><div class="field-error">' . e($err) . '</div></div>';
+    echo '</select>'
+       . ($help ? '<small class="help" id="' . e($id) . '-help">' . e(t($help, $help)) . '</small>' : '')
+       . '<div class="field-error" id="' . e($id) . '-error">' . e($err) . '</div></div>';
 }
 
 function pagination_links(array $p, array $query = []): void

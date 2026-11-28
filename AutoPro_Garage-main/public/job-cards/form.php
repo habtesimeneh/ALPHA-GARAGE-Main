@@ -138,9 +138,9 @@ if (!empty($errors['_'])): ?><div class="alert alert-danger" role="alert"><?= e(
       <h3 id="sec-customer" class="form-section-title">1. Customer Information</h3>
       <div class="form-grid">
         <div class="field<?= isset($errors['customer_id']) ? ' has-error' : '' ?>" data-combobox-root="customer">
-          <label for="cb_customer">Customer <span class="req">*</span></label>
+          <label for="cb_customer">Customer <span class="req" aria-hidden="true">*</span><span class="sr-only"><?= e(t('(required)', '(required)')) ?></span></label>
           <div class="combobox" data-combobox="customer">
-            <input class="input" id="cb_customer" type="text" role="combobox" aria-expanded="false" aria-controls="cb_customer_list" aria-autocomplete="list" autocomplete="off" placeholder="Search customer by name or phone" value="<?= e($preCustomer ? $preCustomer['full_name'] . ' (' . $preCustomer['phone'] . ')' : '') ?>">
+            <input class="input" id="cb_customer" type="text" role="combobox" aria-expanded="false" aria-controls="cb_customer_list" aria-autocomplete="list" autocomplete="off" placeholder="Search customer by name or phone" value="<?= e($preCustomer ? $preCustomer['full_name'] . ' (' . $preCustomer['phone'] . ')' : '') ?>"<?= isset($errors['customer_id']) ? ' aria-invalid="true" aria-describedby="err_customer_id"' : '' ?>>
             <button type="button" class="combobox-toggle" aria-label="Toggle customer list" tabindex="-1">▾</button>
             <div class="combobox-panel" id="cb_customer_list" role="listbox" hidden>
               <div class="combobox-status" data-combobox-status>Loading customers…</div>
@@ -152,9 +152,9 @@ if (!empty($errors['_'])): ?><div class="alert alert-danger" role="alert"><?= e(
         </div>
 
         <div class="field<?= isset($errors['vehicle_id']) ? ' has-error' : '' ?>" data-combobox-root="vehicle">
-          <label for="cb_vehicle">Vehicle <span class="req">*</span></label>
+          <label for="cb_vehicle">Vehicle <span class="req" aria-hidden="true">*</span><span class="sr-only"><?= e(t('(required)', '(required)')) ?></span></label>
           <div class="combobox" data-combobox="vehicle">
-            <input class="input" id="cb_vehicle" type="text" role="combobox" aria-expanded="false" aria-controls="cb_vehicle_list" aria-autocomplete="list" autocomplete="off" placeholder="Select a customer first" value="<?= e($preVehicle ? $preVehicle['plate_number'] . ' — ' . trim($preVehicle['make'] . ' ' . $preVehicle['model']) . (!empty($preVehicle['year']) ? ' (' . $preVehicle['year'] . ')' : '') : '') ?>" <?= empty($v['customer_id']) ? 'disabled' : '' ?>>
+            <input class="input" id="cb_vehicle" type="text" role="combobox" aria-expanded="false" aria-controls="cb_vehicle_list" aria-autocomplete="list" autocomplete="off" placeholder="Select a customer first" value="<?= e($preVehicle ? $preVehicle['plate_number'] . ' — ' . trim($preVehicle['make'] . ' ' . $preVehicle['model']) . (!empty($preVehicle['year']) ? ' (' . $preVehicle['year'] . ')' : '') : '') ?>" <?= empty($v['customer_id']) ? 'disabled' : '' ?><?= isset($errors['vehicle_id']) ? ' aria-invalid="true" aria-describedby="err_vehicle_id"' : '' ?>>
             <button type="button" class="combobox-toggle" aria-label="Toggle vehicle list" tabindex="-1">▾</button>
             <div class="combobox-panel" id="cb_vehicle_list" role="listbox" hidden>
               <div class="combobox-status" data-combobox-status>Select a customer to load vehicles.</div>
@@ -180,7 +180,7 @@ if (!empty($errors['_'])): ?><div class="alert alert-danger" role="alert"><?= e(
         <div class="field<?= isset($errors['mechanic_id']) ? ' has-error' : '' ?>" data-combobox-root="mechanic">
           <label for="cb_mechanic">Assigned mechanic</label>
           <div class="combobox" data-combobox="mechanic">
-            <input class="input" id="cb_mechanic" type="text" role="combobox" aria-expanded="false" aria-controls="cb_mechanic_list" aria-autocomplete="list" autocomplete="off" placeholder="Search mechanic or assign later" value="">
+            <input class="input" id="cb_mechanic" type="text" role="combobox" aria-expanded="false" aria-controls="cb_mechanic_list" aria-autocomplete="list" autocomplete="off" placeholder="Search mechanic or assign later" value=""<?= isset($errors['mechanic_id']) ? ' aria-invalid="true" aria-describedby="err_mechanic_id"' : '' ?>>
             <button type="button" class="combobox-toggle" aria-label="Toggle mechanic list" tabindex="-1">▾</button>
             <div class="combobox-panel" id="cb_mechanic_list" role="listbox" hidden>
               <div class="combobox-status" data-combobox-status>Loading mechanics…</div>

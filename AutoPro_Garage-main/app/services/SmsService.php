@@ -370,18 +370,20 @@ final class SmsService
     private static function spool(string $phone, string $msg, string $event, ?string $name, ?string $role): void
     {
         if (!is_dir(self::SPOOL_DIR)) {
-            @mkdir(self::SPOOL_DIR, 0755, true);
+            @mkdir(self::SPOOL_DIR, 0700, true);
         }
+        @chmod(self::SPOOL_DIR, 0700);
         $line = sprintf(
             "[%s] EVENT=%s | TO=%s (%s / %s) | MSG=\"%s\"\n",
             date('Y-m-d H:i:s'),
             $event,
-            $phone,
+            mask_phone($phone),
             $name ?: 'N/A',
             $role ?: 'N/A',
             addcslashes($msg, "\r\n\"")
         );
         @file_put_contents(self::SPOOL_FILE, $line, FILE_APPEND | LOCK_EX);
+        @chmod(self::SPOOL_FILE, 0600);
     }
 
     /**

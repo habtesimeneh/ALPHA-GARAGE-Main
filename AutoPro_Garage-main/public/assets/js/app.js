@@ -101,10 +101,32 @@
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && um.open) { um.open = false; $('summary', um).focus(); } });
   }
 
-  /* ---- confirm modal ---- */
-  const modal = $('#modal'); let pendingForm = null;
-  function openModal(text, form) { if (!modal) return form.submit(); pendingForm = form; $('#modal-text').textContent = text; modal.hidden = false; $('#modal-ok').focus(); }
-  function closeModal() { if (modal) { modal.hidden = true; pendingForm = null; } }
+  /* ---- confirm modal (focus-trapped, restores trigger focus) ---- */
+  const modal = $('#modal'); let pendingForm = null; let modalReturnFocus = null;
+  const modalFocusables = () => modal
+    ? Array.from(modal.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'))
+        .filter(el => !el.disabled && el.offsetParent !== null)
+    : [];
+  function trapModalFocus(e) {
+    if (e.key !== 'Tab' || !modal || modal.hidden) return;
+    const items = modalFocusables(); if (!items.length) return;
+    const first = items[0], last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
+  function openModal(text, form) {
+    if (!modal) return form.submit();
+    modalReturnFocus = document.activeElement;
+    pendingForm = form; $('#modal-text').textContent = text; modal.hidden = false; $('#modal-ok').focus();
+  }
+  function closeModal() {
+    if (modal && !modal.hidden) {
+      modal.hidden = true; pendingForm = null;
+      if (modalReturnFocus && typeof modalReturnFocus.focus === 'function') modalReturnFocus.focus();
+      modalReturnFocus = null;
+    }
+  }
+  modal && modal.addEventListener('keydown', trapModalFocus);
   $('#modal-cancel') && $('#modal-cancel').addEventListener('click', closeModal);
   $('#modal-ok') && $('#modal-ok').addEventListener('click', () => { const f = pendingForm; closeModal(); if (f) { f.dataset.confirmed = '1'; showLoader(); f.submit(); } });
   modal && modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });

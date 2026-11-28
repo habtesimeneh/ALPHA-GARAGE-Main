@@ -4,7 +4,8 @@
 -- Contains: schema, relationships, append-only audit protection, and
 -- initial configuration (roles, permissions, settings).
 -- No user accounts are created here: the first administrator is created
--- through public/setup.php (password chosen by you, stored with password_hash).
+-- through scripts/create_admin.php (CLI), with the password supplied through
+-- GMS_ADMIN_PASSWORD or the hidden interactive prompt.
 --
 -- DESTRUCTIVE: this file contains CREATE DATABASE and USE garage_management_system
 -- and DROPs the listed tables. Importing it with a differently named database on
@@ -477,7 +478,7 @@ CREATE TABLE sms_logs (
   event_type VARCHAR(80) NOT NULL,
   related_entity_type VARCHAR(50) NULL,
   related_entity_id INT UNSIGNED NULL,
-  status ENUM('sent', 'queued', 'failed') NOT NULL DEFAULT 'sent',
+  status ENUM('sent', 'queued', 'delivered', 'failed') NOT NULL DEFAULT 'sent',
   gateway VARCHAR(50) NOT NULL DEFAULT 'local_spool',
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_phone (recipient_phone),
@@ -551,6 +552,11 @@ INSERT INTO permissions (code, module, label) VALUES
  ('suppliers.manage','Suppliers','Create and edit suppliers'),
  ('appointments.view','Appointments','View service appointments'),
  ('appointments.manage','Appointments','Create, update and convert appointments'),
+ ('appointments.manager_approve','appointments','Manager approval of service bookings'),
+ ('jobs.finance_clear','job_cards','Review and clear job card financial billing'),
+ ('jobs.release_vehicle','job_cards','Release finished vehicle to customer upon claim ticket'),
+ ('jobs.manager_deliver','job_cards','Manager final sign-off and vehicle delivery completion'),
+ ('sms.view_logs','notifications','View SMS notification dispatch logs'),
  ('users.manage','Administration','Manage users'),
  ('roles.manage','Administration','Manage role permissions'),
  ('settings.manage','Administration','Manage garage settings'),
@@ -562,7 +568,7 @@ INSERT INTO role_permissions (role_id, permission_id)
  SELECT r.id, p.id FROM roles r JOIN permissions p ON p.code IN
  ('dashboard.view','customers.view','customers.manage','vehicles.view','vehicles.manage','jobs.view_all','jobs.create',
   'jobs.edit','jobs.assign','mechanics.view','invoices.view','invoices.create','invoices.edit','payments.view',
-  'payments.record','reports.view','services.view','appointments.view','appointments.manage','suppliers.view') WHERE r.name = 'receptionist';
+  'payments.record','reports.view','services.view','appointments.view','appointments.manage','suppliers.view','jobs.release_vehicle') WHERE r.name = 'receptionist';
 INSERT INTO role_permissions (role_id, permission_id)
  SELECT r.id, p.id FROM roles r JOIN permissions p ON p.code IN
  ('dashboard.view','vehicles.view','jobs.view_assigned','jobs.progress','jobs.request_parts','inventory.view','services.view')
@@ -574,7 +580,7 @@ INSERT INTO role_permissions (role_id, permission_id)
 INSERT INTO role_permissions (role_id, permission_id)
  SELECT r.id, p.id FROM roles r JOIN permissions p ON p.code IN
  ('dashboard.view','customers.view','invoices.view','payments.view','payments.record','reports.view',
-  'reports.financial','expenses.view','expenses.manage') WHERE r.name = 'accountant';
+  'reports.financial','expenses.view','expenses.manage','jobs.finance_clear') WHERE r.name = 'accountant';
 INSERT INTO garage_settings (setting_key, setting_value) VALUES
  ('garage_name','Alpha Garage'),
  ('garage_address','Bole Road, Addis Ababa, Ethiopia'),

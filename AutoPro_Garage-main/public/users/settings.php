@@ -56,13 +56,13 @@ form_input('labor_hourly_rate', 'Labor rate per hour', $v['labor_hourly_rate'], 
 form_input('invoice_due_days', 'Invoice due after (days)', $v['invoice_due_days'], $errors, ['type' => 'number', 'min' => 0, 'required' => true]);
 echo '<div class="full">';
 ?>
-<div style="background:var(--card-bg,#1E293B);border:1px solid var(--gold,#D4AF37);border-radius:8px;padding:16px;margin:16px 0;">
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+<div class="settings-bank-box">
+    <div class="settings-bank-row">
         <div>
-            <strong style="color:var(--gold,#D4AF37);font-size:1.05rem;display:flex;align-items:center;gap:6px;">
+            <strong class="settings-bank-title">
                 <span>🏦</span> <?= e(t('Garage Bank & Telebirr Accounts', 'የጋራዡ የባንክ እና የቴሌብር ሂሳቦች')) ?>
             </strong>
-            <p class="muted small" style="margin:4px 0 0 0;">
+            <p class="muted small settings-bank-desc">
                 <?= e(t('Directly edit garage bank account numbers (CBE, Awash, Dashen), Telebirr merchant till numbers, and account holder names.',
                        'የጋራዡን የባንክ ሂሳብ ቁጥሮች (ንግድ ባንክ፣ አዋሽ፣ ዳሽን)፣ የቴሌብር ነጋዴ ቲል ቁጥሮች እና የሂሳብ ባለቤት ስሞችን በቀጥታ ያርትዑ።')) ?>
             </p>

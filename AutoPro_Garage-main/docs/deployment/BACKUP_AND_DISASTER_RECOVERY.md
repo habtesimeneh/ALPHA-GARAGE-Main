@@ -3,9 +3,11 @@
 
 **Application:** ALPHA GARAGE (`AutoPro_Garage-main`)  
 **Target Environments:** Staging & Linux Production VPS (Ubuntu 24.04 LTS)  
-**Recovery Objectives:**
-- **Recovery Point Objective (RPO):** < 1 hour (Maximum acceptable data loss)
-- **Recovery Time Objective (RTO):** < 30 minutes (Maximum acceptable downtime)
+**Recovery Objectives (match the shipped schedule):**
+- **Recovery Point Objective (RPO):** 24 hours with the daily 02:00 EAT job. If the business
+  needs a shorter RPO, add a more frequent database-only schedule and verified binary-log
+  retention; do not claim < 1 hour until that schedule is operating and tested.
+- **Recovery Time Objective (RTO):** < 30 minutes for database-only restoration on a warm host.
 
 ---
 
@@ -17,7 +19,7 @@ ALPHA GARAGE business operations depend on three critical asset classes:
 | :--- | :--- | :--- | :---: | :--- |
 | **Relational Database** | MySQL 8.0+ / `garage_management_system` | `mysqldump --single-transaction --routines --triggers --events` | Hourly / Daily | Authenticated AES-256-GCM or GPG encrypted, SHA-256 verified |
 | **Customer Payment Proofs & Media** | `storage/uploads/` (including `payment_proofs/`) | Tarball archive with timestamp | Hourly / Daily | Authenticated AES-256-GCM or GPG encrypted, SHA-256 verified |
-| **Application Configuration & Keys** | `/var/www/alpha-garage/shared/.env`, `storage/private/` | Offline encrypted vault backup | On modification | Restricted `chmod 600`, stored off-host |
+| **Application Configuration & Keys** | `/var/www/alpha-garage/shared/local.php`, `storage/private/` | Offline encrypted vault backup | On modification | Restricted `chmod 640`, stored off-host |
 
 ---
 
@@ -46,16 +48,22 @@ The authoritative backup script resides at `scripts/backup_database.sh`. It enfo
 ### 2.2 Security Hardening & Prerequisites
 
 1. **MySQL Backup Authentication (`/etc/mysql/backup.cnf`):**
+Use the dedicated dump-only account from `database/least_privilege.sql`, not the
+migration or runtime account:
 ```ini
 [client]
-user = garage_migrator
-password = "SECURE_LONG_RANDOM_MIGRATOR_PASSWORD"
+user = garage_backup
+password = SECURE_LONG_RANDOM_BACKUP_PASSWORD
 host = 127.0.0.1
+protocol = TCP
 ```
 Set strict root ownership:
 ```bash
+sudo chown root:root /etc/mysql/backup.cnf
 sudo chmod 600 /etc/mysql/backup.cnf
 ```
+If the MySQL build rejects `--routines` for this account, grant `SHOW_ROUTINE` separately
+after review rather than widening it to global privileges.
 
 2. **Encryption Secret (`/etc/alpha-garage/backup.pass`):**
 ```bash
@@ -80,78 +88,112 @@ GMS_BACKUP_DIR=/var/backups/alpha-garage
 
 ---
 
-## 3. RESTORATION PROCEDURE (DISASTER RECOVERY)
+## 3. RESTORATION PROCEDURE — ISOLATED SCRATCH VERIFICATION
 
-In the event of hardware failure, catastrophic data corruption, or staging rehearsal:
+> **Safety rule:** every restore rehearsal imports into a brand-new database whose name
+> starts with `garage_restore_`. Never run `DROP DATABASE garage_management_system`, never
+> import over the live schema, and never extract uploads over `shared/storage/uploads`.
+> Promotion of a verified scratch restore to production is a separate, approved maintenance
+> action with a fresh pre-change backup; it is outside this runbook.
 
-### Step 1: Verify Archive Integrity via SHA-256
+Run the whole section on staging or on a maintenance host. Replace the credentials and
+backup filenames with the real ones. Run as a user who can create a scratch database.
+
+### Step 1: Set Isolated Paths and Verify Archive Integrity
 ```bash
+set -euo pipefail
+umask 077
+
+STAMP="$(date +%Y%m%d_%H%M%S)"
+RESTORE_DB="garage_restore_${STAMP}"
+RESTORE_DIR="/var/tmp/alpha-garage-restore-${STAMP}"
+
+# Guard rail: refuse to continue if the target is the production schema.
+if [ "$RESTORE_DB" = "garage_management_system" ]; then
+    echo "Refusing to restore over the production database." >&2
+    exit 1
+fi
+
+mkdir -p "$RESTORE_DIR"
 cd /var/backups/alpha-garage
 sha256sum -c garage_management_system_20261123_020000.sql.gz.enc.sha256
 sha256sum -c garage_management_system_20261123_020000_uploads.tar.gz.enc.sha256
 ```
-Must output `OK`. If verification fails, stop immediately and inspect earlier snapshots.
+Both must print `OK`. If either fails, stop and inspect an earlier snapshot.
 
-### Step 2: Decrypt & Authenticate Backup Artifacts
-Using the authorized passphrase file and the fail-closed `scripts/backup_crypto.php` utility (AES-256-GCM authenticated decryption):
+### Step 2: Decrypt Into the Protected Scratch Directory
 ```bash
-# Decrypt and authenticate database dump (fails closed if tag mismatch, tampered, or wrong passphrase)
 php /var/www/alpha-garage/current/scripts/backup_crypto.php decrypt \
-    garage_management_system_20261123_020000.sql.gz.enc \
-    db_restore.sql.gz \
+    /var/backups/alpha-garage/garage_management_system_20261123_020000.sql.gz.enc \
+    "$RESTORE_DIR/db_restore.sql.gz" \
     /etc/alpha-garage/backup.pass
 
-# Decrypt and authenticate uploads archive
 php /var/www/alpha-garage/current/scripts/backup_crypto.php decrypt \
-    garage_management_system_20261123_020000_uploads.tar.gz.enc \
-    uploads_restore.tar.gz \
+    /var/backups/alpha-garage/garage_management_system_20261123_020000_uploads.tar.gz.enc \
+    "$RESTORE_DIR/uploads_restore.tar.gz" \
     /etc/alpha-garage/backup.pass
 ```
-*Note: If the backup was encrypted with an OpenSSL fallback (Encrypt-then-MAC), verify the HMAC sidecar first (`openssl dgst -sha256 -hmac ...`) before decrypting.*
+The utility fails closed on a wrong passphrase or tampered ciphertext. If the archive was
+produced by the OpenSSL fallback (Encrypt-then-MAC), verify its HMAC sidecar before use.
 
-### Step 3: Stop Web Server Ingress (Prevent Dirty Writes)
+### Step 3: Inspect the Plaintext Dump Before Importing
 ```bash
-sudo a2dissite alpha-garage.conf
-sudo systemctl reload apache2
+if gzip -dc "$RESTORE_DIR/db_restore.sql.gz" \
+    | grep -nE '^(DROP DATABASE|CREATE DATABASE|USE `?garage_management_system`?;)' ; then
+    echo "Dump contains database-level statements; stop and use a sanitized dump." >&2
+    exit 1
+fi
 ```
+A normal backup produced by `scripts/backup_database.sh` has those statements stripped.
+Do not import a dump that would select or drop the production schema.
 
-### Step 4: Recreate Clean Database Target
+### Step 4: Create and Restore the Scratch Database
 ```bash
-mysql -u root -p -e "
-DROP DATABASE IF EXISTS garage_management_system;
-CREATE DATABASE garage_management_system CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-"
+mysql --protocol=TCP -h 127.0.0.1 -u root -p \
+    -e "CREATE DATABASE \`${RESTORE_DB}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+
+gzip -dc "$RESTORE_DIR/db_restore.sql.gz" \
+    | mysql --protocol=TCP -h 127.0.0.1 -u root -p "$RESTORE_DB"
 ```
+The target is a new empty database; no existing data is overwritten.
 
-### Step 5: Restore Database Schema & Records
+### Step 5: Verify Data and the Audit Chain in the Scratch Database
+Point the application's configuration at the scratch database **only for this command**
+(overrides are process-scoped and do not edit `local.php`):
 ```bash
-gzip -dc db_restore.sql.gz | mysql -u root -p garage_management_system
-```
-
-### Step 6: Restore Uploaded Payment Proofs & Storage
-```bash
-tar -xzf uploads_restore.tar.gz -C /var/www/alpha-garage/shared/storage/
-sudo chown -R www-data:www-data /var/www/alpha-garage/shared/storage/uploads
-sudo chmod -R 770 /var/www/alpha-garage/shared/storage/uploads
-rm -f db_restore.sql.gz uploads_restore.tar.gz
-```
-
-### Step 7: Post-Restoration Invariant Audit
-Verify database state and cryptographic audit chain consistency:
-```bash
+GMS_DB_HOST=127.0.0.1 \
+GMS_DB_PORT=3306 \
+GMS_DB_NAME="$RESTORE_DB" \
+GMS_DB_USER=root \
+GMS_DB_PASS='ROOT_PASSWORD_FOR_THIS_HOST' \
 php -r '
 require "/var/www/alpha-garage/current/app/bootstrap.php";
-$pdo = \Database::getInstance();
-echo "Users: " . $pdo->query("SELECT COUNT(*) FROM users")->fetchColumn() . PHP_EOL;
-echo "Invoices: " . $pdo->query("SELECT COUNT(*) FROM invoices")->fetchColumn() . PHP_EOL;
-echo "Payments: " . $pdo->query("SELECT COUNT(*) FROM payments")->fetchColumn() . PHP_EOL;
-echo "Audit Head Hash: " . $pdo->query("SELECT last_hash FROM audit_chain_head LIMIT 1")->fetchColumn() . PHP_EOL;
+$pdo = Database::pdo();
+foreach (["users","invoices","payments","audit_logs","payment_submissions"] as $t) {
+    echo $t, ": ", $pdo->query("SELECT COUNT(*) FROM `$t`")->fetchColumn(), PHP_EOL;
+}
+echo "audit chain: ", json_encode(AuditLogger::verifyChain()), PHP_EOL;
 '
 ```
+Require both of the following before declaring the backup usable:
+- the row counts match the source (or the expected point-in-time counts); and
+- `"ok":true` from `AuditLogger::verifyChain()` (an empty chain is valid when the source
+  had no audit records, but a non-empty backup must report a matching chain head).
 
-### Step 8: Re-enable Web Service
+### Step 6: Verify Uploads in Isolation
 ```bash
-sudo a2ensite alpha-garage.conf
-sudo systemctl reload apache2
+mkdir -p "$RESTORE_DIR/uploads"
+tar -xzf "$RESTORE_DIR/uploads_restore.tar.gz" -C "$RESTORE_DIR/uploads"
+find "$RESTORE_DIR/uploads/payment_proofs" -type f | wc -l
 ```
-Verify site status at `https://garage.example.com/login.php`.
+Compare the count and spot-check a few files against known submission records. Do **not**
+copy them into the live `shared/storage/uploads` tree during the rehearsal.
+
+### Step 7: Clean Up the Scratch Environment
+```bash
+mysql --protocol=TCP -h 127.0.0.1 -u root -p \
+    -e "DROP DATABASE IF EXISTS \`${RESTORE_DB}\`;"
+rm -rf "$RESTORE_DIR"
+```
+Only the `garage_restore_*` database and the `/var/tmp` scratch directory are removed.
+The production schema and live uploads are untouched.

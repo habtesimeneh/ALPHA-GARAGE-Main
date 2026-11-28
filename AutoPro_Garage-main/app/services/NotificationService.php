@@ -80,9 +80,31 @@ final class NotificationService
         );
     }
 
+    /**
+     * Marks one notification read only when it is addressed to the signed-in user
+     * (directly, to their role, or as a global broadcast). Never discloses whether
+     * the id exists or belongs to someone else.
+     */
     public static function markRead(int $id): void
     {
-        Database::run('UPDATE notifications SET is_read = 1 WHERE id = ?', [$id]);
+        $u = current_user();
+        if (!$u || $id <= 0) {
+            return;
+        }
+
+        $userId = (int) $u['id'];
+        $roleName = (string) ($u['role_name'] ?? '');
+
+        $updated = Database::run(
+            'UPDATE notifications SET is_read = 1
+             WHERE id = ?
+               AND (user_id = ? OR role_name = ? OR (user_id IS NULL AND role_name IS NULL))',
+            [$id, $userId, $roleName]
+        );
+
+        if ($updated > 0) {
+            AuditLogger::logSafe('notification_marked_read', 'notifications', $id, null, ['user_id' => $userId]);
+        }
     }
 
     public static function allForUser(int $limit = 50): array

@@ -20,7 +20,7 @@ $search = isset($_GET['search']) ? trim((string) $_GET['search']) : '';
 $videos = VideoService::all(false, $catFilter, $search);
 $categories = VideoService::CATEGORIES;
 
-ui_header(t('Video Management', 'Video Management'), 'videos');
+ui_header(t('Video Management', 'Video Management'), 'videos', ['styles' => ['videos-admin']]);
 
 $actionsHtml = '';
 if ($canManage) {
@@ -36,12 +36,12 @@ page_header(
 ?>
 
 <div class="card card-flat reveal-up mb-4">
-  <form method="get" action="<?= e(url('videos/index.php')) ?>" class="filters" style="display:flex;gap:1rem;flex-wrap:wrap;align-items:flex-end;">
-    <div class="field grow" style="flex:2;min-width:240px;">
+  <form method="get" action="<?= e(url('videos/index.php')) ?>" class="filters va-filter-form">
+    <div class="field grow va-field-search">
       <label for="vid-search"><?= e(t('Search videos…', 'Search videos…')) ?></label>
       <input type="search" id="vid-search" name="search" class="input" placeholder="<?= e(t('Search by title or description…', 'Search by title or description…')) ?>" value="<?= e($search) ?>" autocomplete="off">
     </div>
-    <div class="field" style="flex:1;min-width:180px;">
+    <div class="field va-field-cat">
       <label for="vid-cat"><?= e(t('Filter by category', 'Filter by category')) ?></label>
       <select id="vid-cat" name="category" class="input">
         <option value=""><?= e(t('All Categories', 'All Categories')) ?></option>
@@ -50,7 +50,7 @@ page_header(
         <?php endforeach; ?>
       </select>
     </div>
-    <div class="field" style="align-self:flex-end;">
+    <div class="field va-field-submit">
       <button type="submit" class="btn btn-primary btn-interactive"><?= e(t('Filter', 'Filter')) ?></button>
       <?php if ($catFilter || $search): ?>
         <a class="btn btn-ghost" href="<?= e(url('videos/index.php')) ?>"><?= e(t('Clear', 'Clear')) ?></a>
@@ -63,21 +63,21 @@ page_header(
   <table class="table stack" id="videos-table">
     <thead>
       <tr>
-        <th style="width:110px;"><?= e(t('Preview', 'Preview')) ?></th>
+        <th class="va-col-preview"><?= e(t('Preview', 'Preview')) ?></th>
         <th><?= e(t('Video Title', 'Video Title')) ?></th>
         <th><?= e(t('Category', 'Category')) ?></th>
         <th><?= e(t('Source', 'Source')) ?></th>
-        <th style="text-align:center;"><?= e(t('Duration', 'Duration')) ?></th>
-        <th style="text-align:center;"><?= e(t('Views', 'Views')) ?></th>
-        <th style="text-align:center;"><?= e(t('Status', 'Status')) ?></th>
-        <?php if ($canManage): ?><th style="text-align:right;"><?= e(t('Actions', 'Actions')) ?></th><?php endif; ?>
+        <th class="va-col-center"><?= e(t('Duration', 'Duration')) ?></th>
+        <th class="va-col-center"><?= e(t('Views', 'Views')) ?></th>
+        <th class="va-col-center"><?= e(t('Status', 'Status')) ?></th>
+        <?php if ($canManage): ?><th class="va-col-right"><?= e(t('Actions', 'Actions')) ?></th><?php endif; ?>
       </tr>
     </thead>
     <tbody>
       <?php if (empty($videos)): ?>
         <tr>
           <td colspan="<?= $canManage ? 8 : 7 ?>" class="empty text-center py-5">
-            <div style="font-size:2rem;color:var(--gold,#d4af37);margin-bottom:0.5rem;">&#127916;</div>
+            <div class="va-empty-icon">&#127916;</div>
             <p><?= e(t('No videos found matching the criteria.', 'No videos found matching the criteria.')) ?></p>
             <?php if ($canManage): ?>
               <a class="btn btn-primary btn-sm mt-2" href="<?= e(url('videos/form.php')) ?>">+ <?= e(t('Add First Video', 'Add First Video')) ?></a>
@@ -87,28 +87,28 @@ page_header(
       <?php else: foreach ($videos as $v): ?>
         <tr>
           <td>
-            <div style="width:100px;aspect-ratio:16/9;background:#06140d;border-radius:6px;overflow:hidden;position:relative;border:1px solid rgba(212,175,55,0.25);">
+            <div class="va-thumb">
               <?php if (!empty($v['thumbnail_url'])): ?>
-                <img src="<?= e($v['thumbnail_url']) ?>" alt="" style="width:100%;height:100%;object-fit:cover;">
+                <img src="<?= e($v['thumbnail_url']) ?>" alt="">
               <?php else: ?>
-                <div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#d4af37;font-size:1.2rem;">&#127916;</div>
+                <div class="va-thumb-empty">&#127916;</div>
               <?php endif; ?>
             </div>
           </td>
           <td>
             <strong><?= e($v['title']) ?></strong>
             <?php if (!empty($v['description'])): ?>
-              <br><small class="muted" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:400px;"><?= e($v['description']) ?></small>
+              <br><small class="muted va-desc"><?= e($v['description']) ?></small>
             <?php endif; ?>
           </td>
           <td>
-            <span class="badge badge-info" style="background:rgba(212,175,55,0.15);color:#d4af37;border:1px solid rgba(212,175,55,0.3);">
+            <span class="badge badge-info va-cat-badge">
               <?= e(t($v['category'], $v['category'])) ?>
             </span>
           </td>
           <td>
             <?php if ($v['source_type'] === 'youtube'): ?>
-              <span class="badge" style="background:#cc0000;color:#fff;">YouTube</span>
+              <span class="badge va-yt-badge">YouTube</span>
               <?php if (!empty($v['youtube_id'])): ?>
                 <br><small class="muted"><code><?= e($v['youtube_id']) ?></code></small>
               <?php endif; ?>
@@ -119,13 +119,13 @@ page_header(
               <?php endif; ?>
             <?php endif; ?>
           </td>
-          <td style="text-align:center;">
+          <td class="va-col-center">
             <code><?= !empty($v['duration']) ? e($v['duration']) : '—' ?></code>
           </td>
-          <td style="text-align:center;">
+          <td class="va-col-center">
             <strong><?= number_format((int) $v['views_count']) ?></strong>
           </td>
-          <td style="text-align:center;">
+          <td class="va-col-center">
             <?php if ($v['is_published']): ?>
               <span class="badge badge-success"><?= e(t('Published', 'Published')) ?></span>
             <?php else: ?>
@@ -133,7 +133,7 @@ page_header(
             <?php endif; ?>
           </td>
           <?php if ($canManage): ?>
-            <td style="text-align:right;white-space:nowrap;">
+            <td class="va-col-actions">
               <!-- Admin In-Page Video Preview -->
               <button type="button" class="btn btn-ghost btn-sm btn-interactive"
                       data-admin-preview-trigger
@@ -176,17 +176,17 @@ page_header(
 </div>
 
 <!-- Admin Video Preview Modal -->
-<div class="video-modal" id="admin-preview-modal" role="dialog" aria-modal="true" aria-hidden="true" style="display:none;position:fixed;inset:0;background:rgba(4,12,8,0.85);backdrop-filter:blur(8px);z-index:99999;align-items:center;justify-content:center;padding:1.5rem;">
-  <div style="background:#091c13;border:1px solid #d4af37;border-radius:14px;max-width:850px;width:100%;overflow:hidden;box-shadow:0 25px 60px rgba(0,0,0,0.8);">
-    <div style="padding:1rem 1.25rem;background:#0c2318;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(212,175,55,0.25);">
-      <h3 id="admin-preview-title" style="margin:0;color:#fff;font-size:1.1rem;"><?= e(t('Preview Video', 'Preview Video')) ?></h3>
-      <button type="button" data-admin-preview-close class="btn btn-ghost btn-sm" style="font-size:1.4rem;line-height:1;padding:0.25rem 0.5rem;color:#b0c4b8;" aria-label="<?= e(t('Close', 'Close')) ?>">&times;</button>
+<div class="va-modal" id="admin-preview-modal" role="dialog" aria-modal="true" aria-hidden="true" hidden>
+  <div class="va-dialog">
+    <div class="va-modal-head">
+      <h3 id="admin-preview-title" class="va-modal-title"><?= e(t('Preview Video', 'Preview Video')) ?></h3>
+      <button type="button" data-admin-preview-close class="btn btn-ghost btn-sm va-modal-close" aria-label="<?= e(t('Close', 'Close')) ?>">&times;</button>
     </div>
-    <div id="admin-preview-container" style="position:relative;width:100%;aspect-ratio:16/9;background:#000;">
+    <div id="admin-preview-container" class="va-modal-body">
       <!-- Video Element Injected -->
     </div>
-    <div style="padding:0.85rem 1.25rem;background:#0c2318;border-top:1px solid rgba(212,175,55,0.15);display:flex;justify-content:space-between;align-items:center;">
-      <small id="admin-preview-desc" class="muted" style="max-width:80%;"></small>
+    <div class="va-modal-foot">
+      <small id="admin-preview-desc" class="muted va-modal-desc"></small>
       <button type="button" class="btn btn-ghost btn-sm" data-admin-preview-close><?= e(t('Close', 'Close')) ?></button>
     </div>
   </div>

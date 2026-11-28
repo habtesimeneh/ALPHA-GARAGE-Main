@@ -70,8 +70,8 @@ page_header('Book Service Appointment', 'Schedule vehicle check-in and workshop 
 
       <div class="full">
         <div class="field<?= !empty($errors['vehicle_id']) ? ' has-error' : '' ?>">
-          <label for="f_vehicle_id"><?= e(t('Vehicle', 'Vehicle')) ?> <span class="req">*</span></label>
-          <select class="input" id="f_vehicle_id" name="vehicle_id" required>
+          <label for="f_vehicle_id"><?= e(t('Vehicle', 'Vehicle')) ?> <span class="req" aria-hidden="true">*</span><span class="sr-only"><?= e(t('(required)', '(required)')) ?></span></label>
+          <select class="input" id="f_vehicle_id" name="vehicle_id" required<?= !empty($errors['vehicle_id']) ? ' aria-invalid="true" aria-describedby="f_vehicle_id-error"' : '' ?>>
             <option value=""><?= e(t('— Select owner first —', '— Select owner first —')) ?></option>
             <?php foreach ($vehicles as $v): ?>
               <option value="<?= (int) $v['id'] ?>" data-customer="<?= (int) $v['customer_id'] ?>"<?= (string) $v['id'] === (string) $data['vehicle_id'] ? ' selected' : '' ?>>
@@ -79,7 +79,7 @@ page_header('Book Service Appointment', 'Schedule vehicle check-in and workshop 
               </option>
             <?php endforeach; ?>
           </select>
-          <div class="field-error"><?= e($errors['vehicle_id'] ?? '') ?></div>
+          <div class="field-error" id="f_vehicle_id-error"><?= e($errors['vehicle_id'] ?? '') ?></div>
         </div>
       </div>
 

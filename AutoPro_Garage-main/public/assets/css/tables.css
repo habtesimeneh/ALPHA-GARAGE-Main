@@ -33,15 +33,15 @@ table.table { width: 100%; border-collapse: collapse; }
 .table tr:last-child td { border-bottom: 0; }
 .table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .table tfoot td { font-weight: 750; background: var(--surface-alt); border-top: 2px solid var(--border-strong); color: var(--navy-primary); }
-.table td a { font-weight: 600; color: var(--forest-dark); }
-.table td a:hover { color: var(--gold-dark); text-decoration: underline; }
+.table td a { font-weight: 600; color: var(--text-primary); }
+.table td a:hover { color: var(--gold-text); text-decoration: underline; }
 .table .btn-sm + .btn-sm, .table .inline-form + .inline-form, .table .btn-sm + .inline-form, .table .inline-form + .btn-sm { margin-left: 4px; }
 .table .btn-sm, .table .btn { min-height: 36px; display: inline-flex; align-items: center; justify-content: center; }
 .empty { padding: var(--space-10) var(--space-5); text-align: center; color: var(--text-secondary); }
 
 .pagination { display: flex; gap: var(--space-1); align-items: center; margin-top: var(--space-4); flex-wrap: wrap; }
-.page { display: inline-grid; place-items: center; min-width: 38px; height: 38px; padding: 0 .75rem; border: 1px solid var(--border-strong); border-radius: var(--radius); background: #fff; color: var(--forest-dark); font-weight: 600; font-size: var(--text-sm); transition: all var(--t-fast); }
-a.page:hover { text-decoration: none; background: var(--gold-subtle); border-color: var(--gold-primary); color: var(--forest-darkest); transform: translateY(-1px); }
+.page { display: inline-grid; place-items: center; min-width: 38px; height: 38px; padding: 0 .75rem; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--text-primary); font-weight: 600; font-size: var(--text-sm); transition: all var(--t-fast); }
+a.page:hover { text-decoration: none; background: var(--gold-subtle); border-color: var(--gold-primary); color: var(--text-primary); transform: translateY(-1px); }
 .page.active { background: var(--grad-gold); border-color: var(--gold-primary); color: #071711; font-weight: 700; box-shadow: var(--shadow-xs); }
 .page.disabled { opacity: .45; cursor: not-allowed; }
 .page-info { margin-left: var(--space-3); font-size: var(--text-sm); color: var(--text-secondary); }

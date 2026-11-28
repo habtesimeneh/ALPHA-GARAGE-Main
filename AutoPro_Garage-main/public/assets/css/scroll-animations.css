@@ -340,12 +340,9 @@ html.js-ready .reveal-stagger.is-revealed > * {
    8. Mobile Viewport Optimization (<= 768px)
    -------------------------------------------------------------------------- */
 @media (max-width: 768px) {
-  html.js-ready .reveal-left {
-    transform: translateX(-16px);
-  }
-
+  html.js-ready .reveal-left,
   html.js-ready .reveal-right {
-    transform: translateX(16px);
+    transform: translateY(16px);
   }
 
   html.js-ready .reveal,

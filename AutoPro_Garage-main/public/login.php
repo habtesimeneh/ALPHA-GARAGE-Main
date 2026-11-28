@@ -154,7 +154,7 @@ $flashes = pull_flash();
     <?php endif; ?>
 
     <?php if ($error): ?>
-      <div class="luxury-alert luxury-alert-danger" role="alert">
+      <div class="luxury-alert luxury-alert-danger" role="alert" id="login-error">
         <span><?= e($error) ?></span>
       </div>
     <?php endif; ?>
@@ -166,27 +166,27 @@ $flashes = pull_flash();
       <!-- Username or Email -->
       <div class="luxury-field">
         <label class="luxury-label" for="username">
-          <span><?= e(t('Username or Email', 'Username or Email')) ?> <span class="req">*</span></span>
+          <span><?= e(t('Username or Email', 'Username or Email')) ?> <span class="req" aria-hidden="true">*</span><span class="sr-only"><?= e(t('(required)', '(required)')) ?></span></span>
         </label>
         <div class="luxury-input-wrapper">
           <input class="luxury-input" id="username" name="username" type="text"
                  value="<?= e($username) ?>" required maxlength="150" autofocus
                  autocomplete="username" placeholder="<?= e(t('Enter username or email', 'Enter username or email')) ?>"
-                 <?= $dbError ? 'disabled' : '' ?>>
+                 <?= $dbError ? 'disabled' : '' ?><?= $error ? ' aria-invalid="true" aria-describedby="login-error"' : '' ?>>
         </div>
       </div>
 
       <!-- Password -->
       <div class="luxury-field">
         <div class="luxury-label">
-          <label for="password"><?= e(t('Password', 'Password')) ?> <span class="req">*</span></label>
+          <label for="password"><?= e(t('Password', 'Password')) ?> <span class="req" aria-hidden="true">*</span><span class="sr-only"><?= e(t('(required)', '(required)')) ?></span></label>
           <a href="<?= e(url('forgot-password.php')) ?>" class="luxury-label-link"><?= e(t('Forgot password?', 'Forgot password?')) ?></a>
         </div>
         <div class="luxury-input-wrapper">
           <input class="luxury-input has-toggle" id="password" name="password"
                  type="password" required autocomplete="current-password"
                  placeholder="<?= e(t('Enter your account password', 'Enter your account password')) ?>"
-                 <?= $dbError ? 'disabled' : '' ?>>
+                 <?= $dbError ? 'disabled' : '' ?><?= $error ? ' aria-invalid="true" aria-describedby="login-error"' : '' ?>>
           <button type="button" class="toggle-password" data-target="password"
                  aria-label="Toggle password visibility" title="Show password">👁</button>
         </div>

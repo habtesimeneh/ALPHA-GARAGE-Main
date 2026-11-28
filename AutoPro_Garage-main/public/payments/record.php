@@ -42,19 +42,19 @@ if (is_post()) {
 $open = Database::all("SELECT i.id, i.invoice_number, i.balance, c.full_name FROM invoices i JOIN customers c ON c.id = i.customer_id WHERE i.balance > 0 AND i.payment_status IN ('Unpaid','Partially Paid') ORDER BY i.id DESC LIMIT 500");
 $io = ['' => '— Select invoice —']; foreach ($open as $o) { $io[$o['id']] = $o['invoice_number'] . ' — ' . $o['full_name'] . ' (due ' . money($o['balance']) . ')'; }
 $mo = []; foreach (Setting::paymentMethods() as $m) { $mo[$m] = $m; }
-ui_header('Record payment', 'payments');
+ui_header('Record payment', 'payments', ['styles' => ['payments']]);
 page_header('Record payment', 'Multiple payments per invoice are supported; overpayment is blocked');
 $pendingBadge = ManualPaymentService::getPendingCount();
 ?>
-<div class="tabs mb2" style="display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--border-color,#334155);padding-bottom:12px;margin-bottom:24px;">
+<div class="tabs pm-subnav">
     <a href="<?= e(url('payments/')) ?>" class="btn btn-ghost btn-sm">
         <?= e(t('Payment History', 'የክፍያ ታሪክ')) ?>
     </a>
     <?php if (can('payments.verify')): ?>
-    <a href="<?= e(url('payments/verification.php')) ?>" class="btn btn-ghost btn-sm" style="position:relative;">
+    <a href="<?= e(url('payments/verification.php')) ?>" class="btn btn-ghost btn-sm">
         <?= e(t('Verification Queue', 'የማረጋገጫ ረድፍ')) ?>
         <?php if ($pendingBadge > 0): ?>
-            <span style="background:#EF4444;color:#fff;font-size:0.75rem;font-weight:700;padding:2px 7px;border-radius:9999px;margin-left:6px;"><?= $pendingBadge ?></span>
+            <span class="pm-count-badge"><?= $pendingBadge ?></span>
         <?php endif; ?>
     </a>
     <?php endif; ?>

@@ -54,10 +54,23 @@
   --surface-alt: #F8FAFC;
   --text-primary: #0F172A;
   --text-secondary: #5A6A60;
-  --text-muted: #8FA69B;
+  --text-muted: #5F7267;
   --text-inverse: #F8FAFC;
   --border: #DEE4DF;
   --border-strong: #CBD5CD;
+  --border-color: var(--border);
+  --input-border: #64748B;
+  --card-bg: var(--surface);
+  --text: var(--text-primary);
+
+  /* Theme-aware foreground colours for text placed on tinted surfaces */
+  --gold-text: #7A5C00;
+  --ok-text: #15803D;
+  --warn-text: #B45309;
+  --danger-text: #B91C1C;
+  --info-text: #0D281E;
+  --blue-text: #1D4ED8;
+  --purple-text: #86198F;
   
   /* Sidebar Specific */
   --sidebar-bg: #071711;
@@ -68,10 +81,10 @@
   --sidebar-active-text: #E8CD83;
   --sidebar-hover: rgba(212, 175, 55, 0.08);
 
-  /* Semantic status colors (meeting WCAG AA contrast) */
-  --ok: #16A34A;          --ok-bg: #DCFCE7;     --ok-border: #86EFAC;
-  --warn: #D97706;        --warn-bg: #FEF3C7;   --warn-border: #FCD34D;
-  --danger: #DC2626;      --danger-bg: #FEE2E2; --danger-border: #FCA5A5;
+  /* Semantic status colours: solid fills for buttons; *-text tokens for text on tints */
+  --ok: #15803D;          --ok-bg: #DCFCE7;     --ok-border: #86EFAC;
+  --warn: #B45309;        --warn-bg: #FEF3C7;   --warn-border: #FCD34D;
+  --danger: #B91C1C;      --danger-bg: #FEE2E2; --danger-border: #FCA5A5;
   --info: #0D281E;        --info-bg: #E6EFEA;   --info-border: #B2D0C3;
   --neutral: #475569;     --neutral-bg: #F1F5F9; --neutral-border: #CBD5E1;
 
@@ -99,7 +112,7 @@
   --shadow-gold: 0 6px 20px rgba(212, 175, 55, .28);
   --shadow-blue: 0 6px 20px rgba(13, 40, 30, .28);
   --shadow-cyan: 0 6px 20px rgba(212, 175, 55, .25);
-  --ring: 0 0 0 3px rgba(212, 175, 55, .35);
+  --ring: 0 0 0 2px var(--surface), 0 0 0 5px var(--gold-text);
 
   /* Typography */
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;

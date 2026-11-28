@@ -19,9 +19,11 @@
   var previewContainer = document.getElementById('admin-preview-container');
   var previewTitle = document.getElementById('admin-preview-title');
   var previewDesc = document.getElementById('admin-preview-desc');
+  var previewReturnFocus = null;
 
   function openAdminPreview(item) {
     if (!previewModal || !previewContainer) return;
+    previewReturnFocus = document.activeElement;
     if (previewTitle) previewTitle.textContent = item.title || 'Video Preview';
     if (previewDesc) previewDesc.textContent = item.desc || '';
     previewContainer.innerHTML = '';
@@ -53,12 +55,20 @@
       previewContainer.appendChild(vid);
     }
 
-    previewModal.style.display = 'flex';
+    previewModal.hidden = false;
+    previewModal.setAttribute('aria-hidden', 'false');
+    var closeBtn = previewModal.querySelector('[data-admin-preview-close]');
+    if (closeBtn) closeBtn.focus();
   }
 
   function closeAdminPreview() {
-    if (previewModal) previewModal.style.display = 'none';
-    if (previewContainer) previewContainer.innerHTML = '';
+    if (previewModal && !previewModal.hidden) {
+      previewModal.hidden = true;
+      previewModal.setAttribute('aria-hidden', 'true');
+      if (previewContainer) previewContainer.innerHTML = '';
+      if (previewReturnFocus && typeof previewReturnFocus.focus === 'function') previewReturnFocus.focus();
+      previewReturnFocus = null;
+    }
   }
 
   document.querySelectorAll('[data-admin-preview-trigger]').forEach(function (btn) {
@@ -95,9 +105,14 @@
   }
 
   window.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') {
-      closeAdminPreview();
-    }
+    if (!previewModal || previewModal.hidden) return;
+    if (e.key === 'Escape') { closeAdminPreview(); return; }
+    if (e.key !== 'Tab') return;
+    var items = Array.prototype.slice.call(previewModal.querySelectorAll('button, [href]')).filter(function (el) { return !el.disabled && el.offsetParent !== null; });
+    if (!items.length) return;
+    var first = items[0], last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   });
 
   // --- Section 2: Admin Video Create / Edit Form Page ---
@@ -107,13 +122,8 @@
 
   function toggleSource(type) {
     if (!ytBox || !upBox) return;
-    if (type === 'youtube') {
-      ytBox.style.display = 'block';
-      upBox.style.display = 'none';
-    } else {
-      ytBox.style.display = 'none';
-      upBox.style.display = 'block';
-    }
+    ytBox.hidden = (type !== 'youtube');
+    upBox.hidden = (type === 'youtube');
   }
 
   sourceRadios.forEach(function (radio) {
@@ -142,9 +152,9 @@
     if (id) {
       idDisplay.textContent = id;
       thumb.src = 'https://img.youtube.com/vi/' + encodeURIComponent(id) + '/hqdefault.jpg';
-      wrap.style.display = 'flex';
+      wrap.hidden = false;
     } else {
-      wrap.style.display = 'none';
+      wrap.hidden = true;
     }
   }
 

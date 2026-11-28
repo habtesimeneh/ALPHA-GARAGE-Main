@@ -60,7 +60,7 @@ if (is_post() && !$successSubmission) {
 
 $activeMethods = ManualPaymentService::getActiveMethods();
 
-ui_header(t('Submit Invoice Payment', 'የደረሰኝ ክፍያ ማረጋገጫ ማስገቢያ'), 'invoices');
+ui_header(t('Submit Invoice Payment', 'የደረሰኝ ክፍያ ማረጋገጫ ማስገቢያ'), 'invoices', ['styles' => ['payments']]);
 page_header(
     t('Manual Payment & Proof Submission', 'የእጅ ክፍያ እና የደረሰኝ ማረጋገጫ ማቅረቢያ'),
     t('Pay via Ethiopian banks, Telebirr, or M-Pesa and submit your transaction proof for verification',
@@ -70,42 +70,42 @@ page_header(
 
 <?php if ($successSubmission): ?>
 <!-- Submission Success Card -->
-<div class="card mb3" style="max-width:720px;margin:0 auto;text-align:center;padding:36px;border:2px solid #10B981;background:var(--card-bg,#1E293B);">
-    <div style="font-size:3.5rem;color:#10B981;margin-bottom:12px;">✓</div>
-    <h2 style="margin:0 0 8px;color:#10B981;"><?= e(t('Payment Proof Submitted Successfully!', 'የክፍያ ማረጋገጫ በተሳካ ሁኔታ ገብቷል!')) ?></h2>
-    <p class="muted" style="margin-bottom:20px;">
+<div class="card pay-success-card">
+    <div class="pay-success-icon">✓</div>
+    <h2 class="pay-success-title"><?= e(t('Payment Proof Submitted Successfully!', 'የክፍያ ማረጋገጫ በተሳካ ሁኔታ ገብቷል!')) ?></h2>
+    <p class="muted pay-success-intro">
         <?= e(t('Our accounting team will manually verify the transaction against bank records. Once verified, your invoice balance will be updated immediately.',
                'የሂሳብ ክፍላችን የባንክ መዝገብ በማየት ክፍያውን ያረጋግጣል። እንደተረጋገጠ የደረሰኝዎ ሂሳብ ወዲያውኑ ይስተካከላል።')) ?>
     </p>
 
-    <div style="background:rgba(0,0,0,0.2);padding:18px;border-radius:8px;text-align:left;margin-bottom:24px;border:1px solid var(--border-color,#334155);">
-        <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+    <div class="pay-receipt">
+        <div class="pay-kv">
             <span class="muted"><?= e(t('Tracking Number:', 'የመከታተያ ቁጥር:')) ?></span>
-            <strong class="mono" style="color:var(--gold,#D4AF37);"><?= e($successSubmission['submission_number']) ?></strong>
+            <strong class="mono pay-kv-value"><?= e($successSubmission['submission_number']) ?></strong>
         </div>
-        <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+        <div class="pay-kv">
             <span class="muted"><?= e(t('Invoice Number:', 'የደረሰኝ ቁጥር:')) ?></span>
             <strong><?= e($successSubmission['invoice_number']) ?></strong>
         </div>
-        <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+        <div class="pay-kv">
             <span class="muted"><?= e(t('Payment Provider:', 'የክፍያ አቅራቢ:')) ?></span>
             <strong><?= e(current_lang() === 'am' ? ($successSubmission['display_provider_name_am'] ?? $successSubmission['display_provider_name']) : $successSubmission['display_provider_name']) ?></strong>
         </div>
-        <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+        <div class="pay-kv">
             <span class="muted"><?= e(t('Transaction Reference:', 'የግብይት ቁጥር:')) ?></span>
             <span class="mono"><?= e($successSubmission['transaction_reference'] ?: '—') ?></span>
         </div>
-        <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+        <div class="pay-kv">
             <span class="muted"><?= e(t('Amount Submitted:', 'የተከፈለው መጠን:')) ?></span>
-            <strong style="font-size:1.15rem;color:#10B981;"><?= e(money($successSubmission['amount'])) ?></strong>
+            <strong class="pay-kv-amount"><?= e(money($successSubmission['amount'])) ?></strong>
         </div>
-        <div style="display:flex;justify-content:space-between;">
+        <div class="pay-kv">
             <span class="muted"><?= e(t('Current Status:', 'ወቅታዊ ሁኔታ:')) ?></span>
             <span class="badge badge-pending"><?= e(t('Pending Verification', 'ማረጋገጫ የሚጠብቅ')) ?></span>
         </div>
     </div>
 
-    <div style="display:flex;gap:12px;justify-content:center;">
+    <div class="pay-success-actions">
         <a href="<?= e(url('customer.php#invoices')) ?>" class="btn btn-primary">
             <?= e(t('Return to My Dashboard', 'ወደ ዳሽቦርድ ተመለስ')) ?>
         </a>
@@ -117,7 +117,7 @@ page_header(
 
 <?php elseif (!$inv): ?>
 <!-- Invoice Selector if none passed -->
-<div class="card" style="max-width:600px;margin:0 auto;text-align:center;padding:32px;">
+<div class="card pay-select-card">
     <h3><?= e(t('Select Invoice to Pay', 'የሚከፍሉትን ደረሰኝ ይምረጡ')) ?></h3>
     <p class="muted"><?= e(t('Please select an invoice with an outstanding balance from your customer dashboard.', 'እባክዎ ያልተከፈለ ቀሪ ሂሳብ ያለበትን ደረሰኝ ከዳሽቦርድዎ ይምረጡ።')) ?></p>
     <a href="<?= e(url('customer.php#invoices')) ?>" class="btn btn-primary mt2"><?= e(t('View My Invoices', 'ደረሰኞቼን ተመልከት')) ?></a>
@@ -126,17 +126,17 @@ page_header(
 <?php else: ?>
 
 <!-- Main Payment Submission Workflow -->
-<div style="max-width:850px;margin:0 auto;">
+<div class="pay-wrap">
     <?php if (!empty($errors['general'])): ?>
         <div class="alert alert-danger mb3"><?= e($errors['general']) ?></div>
     <?php endif; ?>
 
     <!-- Prominent Verification Warning Banner -->
-    <div class="alert alert-warning mb3" style="border:1px solid #F59E0B;background:rgba(245,158,11,0.08);display:flex;align-items:center;gap:12px;border-radius:8px;padding:14px 18px;">
-        <span style="font-size:1.8rem;color:#F59E0B;line-height:1;">⚠️</span>
+    <div class="alert alert-warning pay-warning-banner mb3">
+        <span class="pay-warning-icon">⚠️</span>
         <div>
-            <strong style="color:#F59E0B;"><?= e(t('Manual Payment Verification Notice', 'የእጅ ክፍያ ማረጋገጫ ማሳሰቢያ')) ?></strong>
-            <div style="font-size:0.92rem;margin-top:2px;">
+            <strong class="pay-warning-title"><?= e(t('Manual Payment Verification Notice', 'የእጅ ክፍያ ማረጋገጫ ማሳሰቢያ')) ?></strong>
+            <div class="pay-warning-text">
                 <?= e(t('Submitting payment evidence does not automatically confirm payment. Your payment will be manually verified by ALPHA GARAGE staff.',
                        'የክፍያ ማረጋገጫ ማስገባት ክፍያውን በቀጥታ አያረጋግጥም። ክፍያዎ በ ALPHA GARAGE ሰራተኞች በእጅ ይረጋገጣል።')) ?>
             </div>
@@ -144,20 +144,20 @@ page_header(
     </div>
 
     <!-- Invoice Summary Banner -->
-    <div class="card mb3" style="background:linear-gradient(135deg,rgba(212,175,55,0.08),rgba(13,40,30,0.4));border:1px solid var(--gold,#D4AF37);">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;">
+    <div class="card pay-summary-card mb3">
+        <div class="pay-summary-row">
             <div>
                 <span class="muted small"><?= e(t('ALPHA GARAGE PLC — Service Invoice', 'አልፋ ጋራዥ ኃ/የተ/የግ/ማ — የአገልግሎት ደረሰኝ')) ?></span>
-                <h3 style="margin:4px 0 0;color:var(--gold,#D4AF37);"><?= e($inv['invoice_number']) ?></h3>
-                <div class="muted small mt1">
+                <h3 class="pay-invoice-number"><?= e($inv['invoice_number']) ?></h3>
+                <div class="muted small pay-summary-meta">
                     <?= e(t('Customer: ', 'ደንበኛ: ')) ?><strong><?= e($inv['customer_name'] ?? ($u['full_name'] ?? '')) ?></strong> ·
                     <?= e(t('Vehicle: ', 'ተሽከርካሪ: ')) ?><strong><?= e($inv['plate_number'] ?? '—') ?></strong> ·
                     <?= e(t('Due Date: ', 'የመክፈያ ቀን: ') . fmt_date($inv['due_date'])) ?>
                 </div>
             </div>
-            <div style="text-align:right;">
+            <div class="pay-summary-right">
                 <div class="muted small"><?= e(t('Outstanding Balance Due', 'ያልተከፈለ ቀሪ ሂሳብ')) ?></div>
-                <div style="font-size:1.85rem;font-weight:700;color:var(--gold,#D4AF37);"><?= e(money($inv['balance'])) ?></div>
+                <div class="pay-summary-balance"><?= e(money($inv['balance'])) ?></div>
                 <div class="muted small"><?= e(t('Total: ', 'ጠቅላላ: ') . money($inv['grand_total'])) ?> · <?= e(t('Paid: ', 'የተከፈለ: ') . money($inv['amount_paid'])) ?></div>
             </div>
         </div>
@@ -165,13 +165,21 @@ page_header(
 
     <!-- Payment Submission Form -->
     <div class="card">
-        <form method="post" action="<?= e(url('payments/pay.php')) ?>" enctype="multipart/form-data" data-validate novalidate>
+        <form method="post" action="<?= e(url('payments/pay.php')) ?>" enctype="multipart/form-data" data-validate data-payment-form novalidate
+              data-label-bank="<?= e(t('Bank Account No:', 'የባንክ ሂሳብ ቁጥር:')) ?>"
+              data-label-branch="<?= e(t('Branch: ', 'ቅርንጫፍ: ')) ?>"
+              data-label-merchant="<?= e(t('Merchant Number:', 'የነጋዴ ቁጥር:')) ?>"
+              data-label-till="<?= e(t('Till Number:', 'የቲል ቁጥር:')) ?>"
+              data-label-mobile="<?= e(t('Mobile / Wallet Number:', 'የሞባይል / ዋሌት ቁጥር:')) ?>"
+              data-label-cash="<?= e(t('Direct Reception Desk Cash Settlement', 'በጋራዥ የፊት ዴስክ በጥሬ ገንዘብ ይከፈላል')) ?>"
+              data-label-account-holder="<?= e(t('Account Holder: ', 'የሂሳብ ባለቤት ስም: ')) ?>"
+              data-default-instructions="<?= e(t('Please complete the transfer and provide the reference code.', 'እባክዎ ክፍያውን ፈጽመው የግብይት ቁጥሩን ያስገቡ።')) ?>">
             <?= csrf_field() ?>
             <input type="hidden" name="invoice_id" value="<?= (int)$inv['id'] ?>">
 
             <!-- Step 1: Select Payment Method -->
             <div class="mb3">
-                <h4 style="margin-top:0;margin-bottom:8px;color:var(--gold,#D4AF37);">
+                <h4 class="pay-section-title pay-section-title-tight">
                     1. <?= e(t('Choose Payment Method & View Account Details', 'የክፍያ መንገድ ይምረጡ እና የሂሳብ ዝርዝር ይመልከቱ')) ?>
                 </h4>
                 <div class="field">
@@ -199,21 +207,21 @@ page_header(
                 </div>
 
                 <!-- Dynamic Account Information Box -->
-                <div id="method_details_box" style="display:none;margin-top:14px;padding:18px;border-radius:8px;background:rgba(212,175,55,0.06);border:1px solid rgba(212,175,55,0.3);">
-                    <div style="font-weight:700;color:var(--gold,#D4AF37);margin-bottom:8px;display:flex;align-items:center;gap:8px;">
-                        <span>🏦</span> <span id="method_box_title"><?= e(t('Garage Receiving Account Information', 'የጋራዥ መቀበያ ሂሳብ መረጃ')) ?></span>
+                <div id="method_details_box" class="pay-method-box" hidden>
+                    <div class="pay-method-box-head">
+                        <span aria-hidden="true">🏦</span> <span id="method_box_title"><?= e(t('Garage Receiving Account Information', 'የጋራዥ መቀበያ ሂሳብ መረጃ')) ?></span>
                     </div>
-                    <div id="method_box_account" style="font-size:1.15rem;margin-bottom:6px;"></div>
-                    <div id="method_box_name" class="muted small" style="margin-bottom:10px;"></div>
-                    <div id="method_box_instructions" style="font-size:0.92rem;line-height:1.55;background:rgba(0,0,0,0.18);padding:12px;border-radius:6px;border-left:3px solid var(--gold,#D4AF37);"></div>
+                    <div id="method_box_account" class="pay-method-account"></div>
+                    <div id="method_box_name" class="muted small pay-method-name"></div>
+                    <div id="method_box_instructions" class="pay-method-instructions"></div>
                 </div>
             </div>
 
-            <hr style="border:0;border-top:1px solid var(--border-color,#334155);margin:24px 0;">
+            <hr class="pay-divider">
 
             <!-- Step 2: Payment Transaction Information -->
             <div class="mb3">
-                <h4 style="margin-top:0;margin-bottom:16px;color:var(--gold,#D4AF37);">
+                <h4 class="pay-section-title">
                     2. <?= e(t('Enter Transaction Information', 'የግብይት መረጃዎን ያስገቡ')) ?>
                 </h4>
 
@@ -223,13 +231,13 @@ page_header(
                         <input class="input" type="number" step="0.01" min="0.01" max="<?= e($inv['balance']) ?>"
                                id="amount" name="amount" required
                                value="<?= e(post('amount', $inv['balance'])) ?>">
-                        <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap;">
-                            <button type="button" class="btn btn-ghost btn-sm" id="btn_pay_full" style="font-size:0.8rem;padding:2px 8px;">
+                        <div class="pay-amount-buttons">
+                            <button type="button" class="btn btn-ghost btn-sm pay-amount-btn" id="btn_pay_full" data-balance="<?= e((string) (float) $inv['balance']) ?>">
                                 <?= e(t('Pay Full Balance', 'ሙሉውን ቀሪ ሂሳብ ክፈል')) ?> (<?= e(money($inv['balance'])) ?>)
                             </button>
                             <?php $halfBalance = round((float)$inv['balance'] / 2, 2); ?>
                             <?php if ($halfBalance > 0 && $halfBalance < (float)$inv['balance']): ?>
-                            <button type="button" class="btn btn-ghost btn-sm" id="btn_pay_half" style="font-size:0.8rem;padding:2px 8px;">
+                            <button type="button" class="btn btn-ghost btn-sm pay-amount-btn" id="btn_pay_half" data-balance="<?= e((string) $halfBalance) ?>">
                                 <?= e(t('Pay 50%', '50% ክፈል')) ?> (<?= e(money($halfBalance)) ?>)
                             </button>
                             <?php endif; ?>
@@ -279,11 +287,11 @@ page_header(
                 </div>
             </div>
 
-            <hr style="border:0;border-top:1px solid var(--border-color,#334155);margin:24px 0;">
+            <hr class="pay-divider">
 
             <!-- Step 3: Payment Proof Screenshot / Receipt -->
             <div class="mb3">
-                <h4 style="margin-top:0;margin-bottom:16px;color:var(--gold,#D4AF37);">
+                <h4 class="pay-section-title">
                     3. <?= e(t('Upload Payment Proof Screenshot or Receipt', 'የደረሰኝ ስክሪንሾት ወይም ፒዲኤፍ ደረሰኝ ያያይዙ')) ?>
                 </h4>
 
@@ -294,33 +302,32 @@ page_header(
                     </label>
 
                     <!-- Drag & Drop Container -->
-                    <div id="drop_zone" style="border:2px dashed var(--gold,#D4AF37);border-radius:8px;padding:24px;text-align:center;background:rgba(0,0,0,0.1);cursor:pointer;transition:background 0.2s;">
-                        <div style="font-size:2.4rem;margin-bottom:6px;">📎</div>
-                        <div style="font-weight:600;margin-bottom:4px;">
+                    <div id="drop_zone" class="pay-dropzone">
+                        <div class="pay-dropzone-icon" aria-hidden="true">📎</div>
+                        <div class="pay-dropzone-title">
                             <?= e(t('Drag & drop payment receipt screenshot or PDF here, or click to browse', 'የክፍያ ማረጋገጫ ስክሪንሾት ወይም ፒዲኤፍ እዚህ ይጎትቱ ወይም ፋይል ለመምረጥ ይጫኑ')) ?>
                         </div>
                         <div class="muted small"><?= e(t('Supports: JPG, PNG, WEBP, PDF (Maximum file size: 5 MB)', 'የሚደገፉ: JPG, PNG, WEBP, PDF (ከፍተኛው መጠን: 5 MB)')) ?></div>
-                        <input type="file" id="proof" name="proof" accept="image/jpeg,image/png,image/webp,application/pdf" style="display:none;">
+                        <input type="file" id="proof" name="proof" class="pay-file-input" accept="image/jpeg,image/png,image/webp,application/pdf">
                     </div>
 
                     <!-- Selected File Info & Live Preview -->
-                    <div id="file_selected_info" style="display:none;margin-top:12px;padding:12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-color,#334155);border-radius:6px;align-items:center;justify-content:space-between;">
-                        <div style="display:flex;align-items:center;gap:12px;">
-                            <span id="file_icon" style="font-size:1.8rem;">📄</span>
+                    <div id="file_selected_info" class="pay-file-row" hidden>
+                        <div class="pay-file-meta">
+                            <span id="file_icon" class="pay-file-icon" aria-hidden="true">📄</span>
                             <div>
-                                <div id="selected_file_name" style="font-weight:600;"></div>
+                                <div id="selected_file_name" class="pay-file-name"></div>
                                 <div id="selected_file_size" class="muted small"></div>
                             </div>
                         </div>
-                        <button type="button" id="btn_remove_file" class="btn btn-outline btn-sm" style="color:#EF4444;border-color:rgba(239,68,68,0.4);">
+                        <button type="button" id="btn_remove_file" class="btn btn-outline btn-sm pay-remove-btn">
                             ✕ <?= e(t('Remove', 'አስወግድ')) ?>
                         </button>
                     </div>
 
                     <!-- Image Preview Box -->
-                    <div id="image_preview_box" style="display:none;margin-top:12px;text-align:center;">
-                        <img id="image_preview" src="" alt="Preview"
-                             style="max-width:280px;max-height:220px;border-radius:6px;border:1px solid var(--gold,#D4AF37);box-shadow:0 4px 10px rgba(0,0,0,0.3);">
+                    <div id="image_preview_box" class="pay-preview" hidden>
+                        <img id="image_preview" class="pay-preview-img" src="" alt="<?= e(t('Payment proof preview', 'የክፍያ ማረጋገጫ ቅድመ-እይታ')) ?>">
                         <div class="muted small mt1"><?= e(t('Attached payment proof preview', 'የተያያዘው የክፍያ ማረጋገጫ ቅድመ-እይታ')) ?></div>
                     </div>
                 </div>
@@ -332,8 +339,8 @@ page_header(
                           placeholder="<?= e(t('Any remarks or special instructions regarding this payment...', 'ከክፍያው ጋር የተያያዘ ማንኛውም ተጨማሪ ማብራሪያ...')) ?>"><?= e(post('customer_notes')) ?></textarea>
             </div>
 
-            <div style="display:flex;gap:12px;align-items:center;margin-top:28px;">
-                <button class="btn btn-primary" type="submit" style="padding:12px 28px;font-size:1.05rem;background:#10B981;border-color:#10B981;">
+            <div class="pay-actions">
+                <button class="btn btn-primary pay-submit-btn" type="submit">
                     ✓ <?= e(t('Submit Payment for Verification', 'ክፍያውን ለማረጋገጫ ላክ')) ?>
                 </button>
                 <a href="<?= e(url('customer.php#invoices')) ?>" class="btn btn-ghost">
@@ -344,167 +351,7 @@ page_header(
     </div>
 </div>
 
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    var selectMethod = document.getElementById('payment_method_id');
-    var detailsBox = document.getElementById('method_details_box');
-    var boxAccount = document.getElementById('method_box_account');
-    var boxName = document.getElementById('method_box_name');
-    var boxInstructions = document.getElementById('method_box_instructions');
-    var proofInput = document.getElementById('proof');
-    var proofRequired = document.getElementById('proof_required_asterisk');
-    var refRequired = document.getElementById('ref_required_asterisk');
-    var txRefInput = document.getElementById('transaction_reference');
-    var previewBox = document.getElementById('image_preview_box');
-    var previewImg = document.getElementById('image_preview');
-    var dropZone = document.getElementById('drop_zone');
-    var fileSelectedInfo = document.getElementById('file_selected_info');
-    var selectedFileName = document.getElementById('selected_file_name');
-    var selectedFileSize = document.getElementById('selected_file_size');
-    var btnRemoveFile = document.getElementById('btn_remove_file');
-    var isAmharic = '<?= current_lang() ?>' === 'am';
-
-    // Quick balance buttons
-    var amountInput = document.getElementById('amount');
-    var btnPayFull = document.getElementById('btn_pay_full');
-    var btnPayHalf = document.getElementById('btn_pay_half');
-
-    if (btnPayFull && amountInput) {
-        btnPayFull.addEventListener('click', function () {
-            amountInput.value = '<?= (float)$inv['balance'] ?>';
-        });
-    }
-    if (btnPayHalf && amountInput) {
-        btnPayHalf.addEventListener('click', function () {
-            amountInput.value = '<?= round((float)$inv['balance'] / 2, 2) ?>';
-        });
-    }
-
-    function updateMethodDetails() {
-        if (!selectMethod || !selectMethod.value) {
-            if (detailsBox) detailsBox.style.display = 'none';
-            return;
-        }
-        var opt = selectMethod.selectedOptions[0];
-        if (!opt) return;
-
-        var type = opt.getAttribute('data-type');
-        var accNum = opt.getAttribute('data-account-number') || '';
-        var phone = opt.getAttribute('data-phone') || '';
-        var merchant = opt.getAttribute('data-merchant') || '';
-        var till = opt.getAttribute('data-till') || '';
-        var branch = opt.getAttribute('data-branch') || '';
-        var accName = opt.getAttribute('data-account-name') || '';
-        var inst = isAmharic ? (opt.getAttribute('data-instructions-am') || opt.getAttribute('data-instructions')) : opt.getAttribute('data-instructions');
-        var reqRef = opt.getAttribute('data-requires-ref') === '1';
-        var reqProof = opt.getAttribute('data-requires-proof') === '1';
-
-        var accountText = '';
-        if (type === 'bank' && accNum) {
-            accountText = '<?= e(t('Bank Account No:', 'የባንክ ሂሳብ ቁጥር:')) ?> <strong class="mono" style="font-size:1.25rem;letter-spacing:1px;color:var(--gold,#D4AF37);">' + accNum + '</strong>';
-            if (branch) {
-                accountText += ' <span class="muted small">(<?= e(t('Branch: ', 'ቅርንጫፍ: ')) ?>' + branch + ')</span>';
-            }
-        } else if (merchant) {
-            accountText = '<?= e(t('Merchant Number:', 'የነጋዴ ቁጥር:')) ?> <strong class="mono" style="font-size:1.25rem;color:var(--gold,#D4AF37);">' + merchant + '</strong>';
-        } else if (till) {
-            accountText = '<?= e(t('Till Number:', 'የቲል ቁጥር:')) ?> <strong class="mono" style="font-size:1.25rem;color:var(--gold,#D4AF37);">' + till + '</strong>';
-        } else if (phone) {
-            accountText = '<?= e(t('Mobile / Wallet Number:', 'የሞባይል / ዋሌት ቁጥር:')) ?> <strong class="mono" style="font-size:1.25rem;color:var(--gold,#D4AF37);">' + phone + '</strong>';
-        } else {
-            accountText = '<?= e(t('Direct Reception Desk Cash Settlement', 'በጋራዥ የፊት ዴስክ በጥሬ ገንዘብ ይከፈላል')) ?>';
-        }
-
-        boxAccount.innerHTML = accountText;
-        boxName.textContent = accName ? ('<?= e(t('Account Holder: ', 'የሂሳብ ባለቤት ስም: ')) ?>' + accName) : '';
-        boxInstructions.textContent = inst || '<?= e(t('Please complete the transfer and provide the reference code.', 'እባክዎ ክፍያውን ፈጽመው የግብይት ቁጥሩን ያስገቡ።')) ?>';
-        detailsBox.style.display = 'block';
-
-        if (proofRequired) {
-            proofRequired.style.display = reqProof ? 'inline' : 'none';
-        }
-        if (proofInput) {
-            proofInput.required = reqProof;
-        }
-        if (refRequired) {
-            refRequired.style.display = reqRef ? 'inline' : 'none';
-        }
-        if (txRefInput) {
-            txRefInput.required = reqRef;
-        }
-    }
-
-    if (selectMethod) {
-        selectMethod.addEventListener('change', updateMethodDetails);
-        updateMethodDetails();
-    }
-
-    // Drag and drop dropzone behavior
-    if (dropZone && proofInput) {
-        dropZone.addEventListener('click', function () {
-            proofInput.click();
-        });
-
-        ['dragenter', 'dragover'].forEach(function (eventName) {
-            dropZone.addEventListener(eventName, function (e) {
-                e.preventDefault();
-                e.stopPropagation();
-                dropZone.style.background = 'rgba(212,175,55,0.15)';
-            }, false);
-        });
-
-        ['dragleave', 'drop'].forEach(function (eventName) {
-            dropZone.addEventListener(eventName, function (e) {
-                e.preventDefault();
-                e.stopPropagation();
-                dropZone.style.background = 'rgba(0,0,0,0.1)';
-            }, false);
-        });
-
-        dropZone.addEventListener('drop', function (e) {
-            var dt = e.dataTransfer;
-            var files = dt.files;
-            if (files && files.length > 0) {
-                proofInput.files = files;
-                handleFiles(files[0]);
-            }
-        });
-
-        proofInput.addEventListener('change', function () {
-            if (this.files && this.files.length > 0) {
-                handleFiles(this.files[0]);
-            }
-        });
-    }
-
-    function handleFiles(file) {
-        if (!file) return;
-
-        if (selectedFileName) selectedFileName.textContent = file.name;
-        if (selectedFileSize) selectedFileSize.textContent = (file.size / 1024 / 1024).toFixed(2) + ' MB';
-        if (fileSelectedInfo) fileSelectedInfo.style.display = 'flex';
-
-        if (file.type.startsWith('image/')) {
-            var reader = new FileReader();
-            reader.onload = function (e) {
-                previewImg.src = e.target.result;
-                previewBox.style.display = 'block';
-            };
-            reader.readAsDataURL(file);
-        } else {
-            previewBox.style.display = 'none';
-        }
-    }
-
-    if (btnRemoveFile && proofInput) {
-        btnRemoveFile.addEventListener('click', function () {
-            proofInput.value = '';
-            fileSelectedInfo.style.display = 'none';
-            previewBox.style.display = 'none';
-        });
-    }
-});
-</script>
+<script src="<?= e(asset('js/payments.js')) ?>"></script>
 
 <?php endif; ?>
 

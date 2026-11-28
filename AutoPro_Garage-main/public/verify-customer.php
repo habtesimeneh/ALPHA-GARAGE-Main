@@ -99,10 +99,10 @@ if ($rawToken === '') {
 
 ui_header(t('Confirm Service History Linking', 'Confirm Service History Linking'), 'portal');
 ?>
-<div class="card w-md" style="margin: 40px auto; padding: 28px; max-width: 600px;">
-  <div class="card-head" style="margin-bottom: 20px;">
-    <h3 style="color: #D4AF37; margin: 0 0 6px 0;"><?= e(t('Link Past In-Person Service Records', 'Link Past In-Person Service Records')) ?></h3>
-    <p class="muted small" style="margin: 0;"><?= e(t('Connect your historical garage visits and vehicles to your portal account.', 'Connect your historical garage visits and vehicles to your portal account.')) ?></p>
+<div class="card w-md verify-card">
+  <div class="card-head verify-head">
+    <h3 class="verify-title"><?= e(t('Link Past In-Person Service Records', 'Link Past In-Person Service Records')) ?></h3>
+    <p class="muted small verify-sub"><?= e(t('Connect your historical garage visits and vehicles to your portal account.', 'Connect your historical garage visits and vehicles to your portal account.')) ?></p>
   </div>
 
   <?php if ($error): ?>
@@ -112,25 +112,25 @@ ui_header(t('Confirm Service History Linking', 'Confirm Service History Linking'
     <p class="small text-muted">
       <?= e(t('Verification links expire after 30 minutes, are single-use, and are bound to your verified email address. If your link expired or was issued to another account, you can request a fresh link from your portal.', 'Verification links expire after 30 minutes, are single-use, and are bound to your verified email address. If your link expired or was issued to another account, you can request a fresh link from your portal.')) ?>
     </p>
-    <div style="margin-top: 20px;">
+    <div class="verify-actions">
       <a class="btn btn-primary" href="<?= e(url('customer.php')) ?>"><?= e(t('Return to Customer Portal', 'Return to Customer Portal')) ?></a>
     </div>
   <?php elseif ($inspection): ?>
-    <div class="alert alert-info mb-4" role="status" style="background: rgba(19, 56, 35, 0.5); border: 1px solid rgba(212, 175, 55, 0.4); padding: 14px 18px; border-radius: 6px;">
-      <p style="margin: 0 0 8px 0; color: #fff;">
+    <div class="alert alert-info mb-4 verify-info" role="status">
+      <p class="verify-info-title">
         <?= e(t('You are currently signed in as', 'You are currently signed in as')) ?> <strong><?= e($user['full_name']) ?></strong> (<code><?= e($user['username']) ?></code> &middot; <code><?= e($user['email']) ?></code>).
       </p>
-      <p style="margin: 0; font-size: 0.9rem; color: #e0e0e0;">
+      <p class="verify-info-text">
         <?= e(t('Click Confirm & Link Service Records below to connect in-person service history and vehicle records matching your verified email to this account.', 'Click Confirm & Link Service Records below to connect in-person service history and vehicle records matching your verified email to this account.')) ?> (<code><?= e($user['email']) ?></code>).
       </p>
     </div>
 
-    <form method="post" action="<?= e(url('verify-customer.php')) ?>" style="margin: 0;">
+    <form method="post" action="<?= e(url('verify-customer.php')) ?>" class="verify-form">
       <?= csrf_field() ?>
       <input type="hidden" name="action" value="confirm_link">
       <input type="hidden" name="token" value="<?= e($rawToken) ?>">
 
-      <div class="form-actions" style="display: flex; gap: 12px; margin-top: 24px;">
+      <div class="form-actions verify-form-actions">
         <button class="btn btn-primary" type="submit"><?= e(t('Confirm & Link Service Records', 'Confirm & Link Service Records')) ?></button>
         <a class="btn btn-ghost" href="<?= e(url('customer.php')) ?>"><?= e(t('Cancel', 'Cancel')) ?></a>
       </div>

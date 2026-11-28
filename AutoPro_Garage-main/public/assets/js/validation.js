@@ -43,7 +43,20 @@
     const err = field.querySelector('.field-error');
     const bad = !input.checkValidity();
     field.classList.toggle('has-error', bad);
-    if (err) err.textContent = bad ? message(input) : '';
+    if (!err) return;
+    if (!err.id) err.id = (input.id || 'field-' + (input.name || 'input')) + '-error';
+    err.textContent = bad ? message(input) : '';
+    const ids = (input.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
+    if (bad) {
+      if (!ids.includes(err.id)) ids.push(err.id);
+      input.setAttribute('aria-describedby', ids.join(' '));
+      input.setAttribute('aria-invalid', 'true');
+    } else {
+      input.removeAttribute('aria-invalid');
+      const rest = ids.filter(id => id !== err.id);
+      if (rest.length) input.setAttribute('aria-describedby', rest.join(' '));
+      else input.removeAttribute('aria-describedby');
+    }
   }
 
   document.querySelectorAll('form[data-validate]').forEach(form => {

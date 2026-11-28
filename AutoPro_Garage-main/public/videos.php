@@ -32,7 +32,7 @@ $pageTitle = t('Video Gallery', 'Video Gallery') . ' &middot; ' . e($garageName)
 <link rel="stylesheet" href="<?= e(asset('css/scroll-animations.css')) ?>">
 <link rel="stylesheet" href="<?= e(asset('css/videos.css')) ?>">
 </head>
-<body class="videos-page" data-base-url="<?= e(url('')) ?>">
+<body class="videos-page" data-base-url="<?= e(url('')) ?>" data-csrf="<?= e(csrf_token()) ?>">
 
 <!-- -----------------------------------------------------------------------
      Header Navigation Bar
@@ -135,7 +135,7 @@ $pageTitle = t('Video Gallery', 'Video Gallery') . ' &middot; ' . e($garageName)
           <p><?= e(t('Check back soon for new service overhauls and technical demonstrations.', 'Check back soon for new service overhauls and technical demonstrations.')) ?></p>
         </div>
       <?php else: ?>
-        <div class="videos-empty" id="videos-empty-state" hidden style="display:none !important;">
+        <div class="videos-empty" id="videos-empty-state" hidden>
           <div class="videos-empty-icon">&#127916;</div>
           <h3><?= e(t('No videos found.', 'No videos found.')) ?></h3>
           <p><?= e(t('Try searching with different keywords or selecting another category.', 'Try searching with different keywords or selecting another category.')) ?></p>
@@ -155,7 +155,7 @@ $pageTitle = t('Video Gallery', 'Video Gallery') . ' &middot; ' . e($garageName)
               <?php if (!empty($v['thumbnail_url'])): ?>
                 <img class="video-thumb-img" src="<?= e($v['thumbnail_url']) ?>" alt="<?= e($v['title']) ?>" loading="lazy">
               <?php else: ?>
-                <div style="width:100%;height:100%;background:linear-gradient(135deg,#0d2319,#173a2b);display:flex;align-items:center;justify-content:center;color:#d4af37;font-size:2.5rem;">&#127916;</div>
+                <div class="video-thumb-fallback">&#127916;</div>
               <?php endif; ?>
 
               <span class="video-cat-badge"><?= e(t($v['category'], $v['category'])) ?></span>
@@ -211,7 +211,7 @@ $pageTitle = t('Video Gallery', 'Video Gallery') . ' &middot; ' . e($garageName)
     </div>
     <div class="video-modal-footer">
       <p class="video-modal-desc" id="video-modal-desc"></p>
-      <a href="<?= e(url('contact.php')) ?>" class="btn-hero-primary" style="padding:0.45rem 1rem;font-size:0.85rem;"><?= e(t('Book Service', 'Book Service')) ?> &rarr;</a>
+      <a href="<?= e(url('contact.php')) ?>" class="btn-hero-primary btn-hero-compact"><?= e(t('Book Service', 'Book Service')) ?> &rarr;</a>
     </div>
   </div>
 </div>

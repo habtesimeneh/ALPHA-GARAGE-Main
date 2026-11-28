@@ -49,8 +49,8 @@ body.landing-page.about-page {
 
 .about-hero-shade {
   background:
-    linear-gradient(90deg, rgba(4, 17, 11, 0.58), rgba(4, 17, 11, 0.20) 54%, rgba(4, 17, 11, 0.45)),
-    linear-gradient(0deg, #081710 0%, rgba(8, 23, 16, 0.16) 45%, rgba(8, 23, 16, 0.28) 100%);
+    linear-gradient(90deg, rgba(4, 17, 11, 0.46), rgba(4, 17, 11, 0.14) 54%, rgba(4, 17, 11, 0.34)),
+    linear-gradient(0deg, #081710 0%, rgba(8, 23, 16, 0.12) 45%, rgba(8, 23, 16, 0.20) 100%);
 }
 
 .about-hero-content {
@@ -577,8 +577,8 @@ body.landing-page.about-page {
   .about-hero-image { object-position: 58% center; }
   .about-hero-shade {
     background:
-      linear-gradient(90deg, rgba(4, 17, 11, 0.58), rgba(4, 17, 11, 0.24)),
-      linear-gradient(0deg, #081710 0%, rgba(8, 23, 16, 0.12) 70%, rgba(8, 23, 16, 0.26));
+      linear-gradient(90deg, rgba(4, 17, 11, 0.46), rgba(4, 17, 11, 0.18)),
+      linear-gradient(0deg, #081710 0%, rgba(8, 23, 16, 0.10) 70%, rgba(8, 23, 16, 0.18));
   }
 
   .about-scroll-cue { margin-top: 2.2rem; }

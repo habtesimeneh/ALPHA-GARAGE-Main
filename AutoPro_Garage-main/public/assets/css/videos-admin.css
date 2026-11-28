@@ -1,0 +1,58 @@
+/* ==========================================================================
+   videos-admin.css — admin video index and create/edit form
+   ========================================================================== */
+
+/* Index: filter bar */
+.va-filter-form { display: flex; gap: 1rem; flex-wrap: wrap; align-items: flex-end; }
+.va-field-search { flex: 2; min-width: 240px; }
+.va-field-cat { flex: 1; min-width: 180px; }
+.va-field-submit { align-self: flex-end; }
+
+/* Index: table cells */
+.va-col-preview { width: 110px; }
+.va-col-center { text-align: center; }
+.va-col-right { text-align: right; }
+.va-col-actions { text-align: right; white-space: nowrap; }
+
+/* Index: empty state */
+.va-empty-icon { font-size: 2rem; color: var(--gold-text); margin-bottom: 0.5rem; }
+
+/* Index: thumbnail */
+.va-thumb { width: 100px; aspect-ratio: 16 / 9; background: #06140d; border-radius: 6px; overflow: hidden; position: relative; border: 1px solid rgba(212, 175, 55, 0.25); }
+.va-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.va-thumb-empty { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: #d4af37; font-size: 1.2rem; }
+
+/* Index: description + badges */
+.va-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 400px; }
+.va-cat-badge { background: var(--gold-subtle); color: var(--gold-text); border: 1px solid var(--gold-text); }
+.va-yt-badge { background: #cc0000; color: #fff; }
+
+/* Index: admin preview modal */
+.va-modal { position: fixed; inset: 0; background: rgba(4, 12, 8, 0.72); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); z-index: 99999; display: flex; align-items: center; justify-content: center; padding: 1.5rem; }
+.va-dialog { background: #091c13; border: 1px solid #d4af37; border-radius: 14px; max-width: 850px; width: 100%; overflow: hidden; box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8); }
+.va-modal-head { padding: 1rem 1.25rem; background: #0c2318; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(212, 175, 55, 0.25); }
+.va-modal-title { margin: 0; color: #fff; font-size: 1.1rem; }
+.va-modal-close { font-size: 1.4rem; line-height: 1; padding: 0.25rem 0.5rem; color: #b0c4b8; }
+.va-modal-body { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; }
+.va-modal-foot { padding: 0.85rem 1.25rem; background: #0c2318; border-top: 1px solid rgba(212, 175, 55, 0.15); display: flex; justify-content: space-between; align-items: center; }
+.va-modal-desc { max-width: 80%; }
+
+/* Create / edit form */
+.va-form-card { max-width: 880px; margin: 0 auto; }
+.va-form-label { font-weight: 700; display: block; margin-bottom: 0.5rem; }
+.va-source-row { display: flex; gap: 1.5rem; align-items: center; }
+.va-radio { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; }
+.va-preview-box { display: flex; margin-top: 0.75rem; padding: 0.75rem; background: #06140d; border: 1px solid rgba(212, 175, 55, 0.3); border-radius: 8px; align-items: center; gap: 1rem; }
+.va-preview-thumb { width: 120px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; }
+.va-preview-ok { color: #d4af37; font-weight: 600; font-size: 0.9rem; }
+.va-current-file { margin-top: 0.75rem; padding: 0.75rem; background: #06140d; border: 1px solid rgba(212, 175, 55, 0.3); border-radius: 8px; }
+.va-current-file-label { font-size: 0.85rem; color: var(--gold, #d4af37); margin-bottom: 0.35rem; }
+.va-current-video { max-width: 320px; aspect-ratio: 16 / 9; border-radius: 4px; display: block; }
+.va-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+.va-grid-2-center { align-items: center; }
+.va-publish-field { padding-top: 1.25rem; }
+.va-check { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; }
+.va-help-indent { display: block; margin-left: 1.5rem; }
+.va-form-actions { display: flex; gap: 1rem; justify-content: flex-end; }
+.va-thumb-current { margin-top: 0.5rem; display: flex; align-items: center; gap: 0.75rem; }
+.va-thumb-current img { width: 90px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; border: 1px solid #d4af37; }

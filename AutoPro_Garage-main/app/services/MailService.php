@@ -93,24 +93,27 @@ final class MailService
             if ($error === '') {
                 $error = 'Native mail() reported a delivery failure.';
             }
-            app_log('Native mail() delivery failed for ' . $toEmail . '.');
+            app_log('Native mail() delivery failed for ' . mask_email($toEmail) . '.');
         }
 
         // Development spool: writes a local copy only, never a delivered message.
         $spoolDir = storage_path('mail_spool');
         if (!is_dir($spoolDir)) {
-            @mkdir($spoolDir, 0775, true);
+            @mkdir($spoolDir, 0700, true);
         }
+        @chmod($spoolDir, 0700);
         $filename = $spoolDir . '/mail_' . date('Ymd_His') . '_' . bin2hex(random_bytes(4)) . '.html';
         $spooled = @file_put_contents($filename, "<!-- TO: {$toEmail} ({$toName}) | SUBJECT: {$subject} -->\n" . $htmlBody) !== false;
-        if (!$spooled) {
+        if ($spooled) {
+            @chmod($filename, 0600);
+        } else {
             $filename = '';
         }
 
         if ($error === '') {
             $error = 'No SMTP transport is configured.';
         }
-        app_log('Email to ' . $toEmail . ' was not delivered: ' . $error . ($spooled ? ' (spooled locally for inspection)' : ' (spool write failed)'));
+        app_log('Email to ' . mask_email($toEmail) . ' was not delivered: ' . $error . ($spooled ? ' (spooled locally for inspection)' : ' (spool write failed)'));
 
         return [
             'ok'        => false,

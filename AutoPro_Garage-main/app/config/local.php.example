@@ -3,7 +3,9 @@
 // local.php is git-ignored and the app directory is blocked from web access.
 // Never commit real credentials, SMTP passwords or private keys.
 return [
-    'host' => 'localhost',
+    // 127.0.0.1 connects over TCP and matches database/least_privilege.sql.
+    // Use 'localhost' only if you created @'localhost' accounts for socket auth.
+    'host' => '127.0.0.1',
     'port' => 3306,
     'name' => 'garage_management_system',
     'user' => 'garage_app',
