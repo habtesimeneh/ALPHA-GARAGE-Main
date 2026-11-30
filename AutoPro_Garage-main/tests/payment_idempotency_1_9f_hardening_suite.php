@@ -36,12 +36,7 @@ spl_autoload_register(function (string $class): void {
 // =========================================================================
 // 1. PREFLIGHT SAFETY ASSERTIONS (FAIL-CLOSED)
 // =========================================================================
-putenv('GMS_TEST_MODE=1');
-putenv('GMS_ALLOW_DESTRUCTIVE_TESTS=1');
-putenv('GMS_DB_NAME=garage_management_system_test');
-putenv('GMS_STORAGE_PATH=' . APP_ROOT . '/storage/testing');
-putenv('GMS_DB_USER=root');
-putenv('GMS_DB_PASS=root');
+require_once __DIR__ . '/_guard.php';
 
 $GLOBALS['config'] = require APP_ROOT . '/app/config/app.php';
 date_default_timezone_set($GLOBALS['config']['timezone']);
@@ -107,8 +102,8 @@ $serverEnv = array_merge($_ENV, getenv(), [
     'GMS_ALLOW_DESTRUCTIVE_TESTS' => '1',
     'GMS_DB_NAME' => 'garage_management_system_test',
     'GMS_STORAGE_PATH' => APP_ROOT . '/storage/testing',
-    'GMS_DB_USER' => 'root',
-    'GMS_DB_PASS' => 'root',
+    'GMS_DB_USER' => getenv('GMS_DB_USER'),
+    'GMS_DB_PASS' => getenv('GMS_DB_PASS'),
 ]);
 
 $serverCmd = escapeshellarg($phpBinary) . ' -c ' . escapeshellarg($phpIni) . ' -S 127.0.0.1:' . $serverPort . ' -t ' . escapeshellarg(APP_ROOT . '/public');
@@ -273,8 +268,12 @@ function extract_idempotency_key_19f(string $html): string
     return '';
 }
 
-$ADMIN_PASS = 'Admin#TestPass2026';
-$DEMO_PASS = 'Demo#TestPass2026';
+$ADMIN_PASS = (string) getenv('TEST_ADMIN_PASS');
+$DEMO_PASS = (string) getenv('TEST_DEMO_PASS');
+if ($ADMIN_PASS === '' || $DEMO_PASS === '') {
+    fwrite(STDERR, "TEST_ADMIN_PASS and TEST_DEMO_PASS must be set.\n");
+    exit(2);
+}
 
 // Clean login attempts
 $pdo->exec("DELETE FROM login_attempts WHERE username IN ('reception', 'admin')");
@@ -516,6 +515,7 @@ $keyA5 = PaymentIdempotencyService::generateKey();
 
 // Execute normal payment through hardened PaymentService::record
 $_SESSION['uid'] = $recUserId;
+$_SESSION['sv'] = AuthService::sessionVersionFor((int) $recUserId);
 $pidA5 = PaymentService::record($invA5['invoice_id'], '800.00', 'Telebirr', 'TB-A5-9988', 'Atomic commit test', $keyA5);
 
 // Check key state in DB
@@ -674,6 +674,7 @@ $keyRef = PaymentIdempotencyService::generateKey();
 
 // Execute refund 1
 $_SESSION['uid'] = $adminUserId; // Admin holds payments.refund
+$_SESSION['sv'] = AuthService::sessionVersionFor((int) $adminUserId);
 $rfdId1 = PaymentService::refund($invA10['invoice_id'], '300.00', 'Cash', 'Customer requested return of deposit', $keyRef);
 
 // Immediate duplicate refund replay with identical key and reason

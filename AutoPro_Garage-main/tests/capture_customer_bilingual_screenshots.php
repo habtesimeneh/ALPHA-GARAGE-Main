@@ -7,6 +7,12 @@ declare(strict_types=1);
  * including responsive mobile viewport (375x667).
  */
 
+require_once __DIR__ . '/_guard.php';
+$testCustomerPass = (string) getenv('TEST_CUSTOMER_PASS');
+if ($testCustomerPass === '') {
+    fwrite(STDERR, "TEST_CUSTOMER_PASS must be set for authenticated capture.\n");
+    exit(2);
+}
 require_once __DIR__ . '/../app/bootstrap.php';
 
 $phpBinary = 'C:\\MAMP\\bin\\php\\php8.3.1\\php.exe';
@@ -31,10 +37,7 @@ $descriptors = [
 $serverEnv = array_merge($_ENV, getenv(), [
     'GMS_TEST_MODE' => '1',
     'GMS_ALLOW_DESTRUCTIVE_TESTS' => '1',
-    'GMS_DB_NAME' => 'garage_management_system_test',
     'GMS_STORAGE_PATH' => APP_ROOT . '/storage/testing',
-    'GMS_DB_USER' => 'root',
-    'GMS_DB_PASS' => 'root',
 ]);
 
 $serverCmd = escapeshellarg($phpBinary) . ' -c ' . escapeshellarg($phpIni) . ' -S 127.0.0.1:' . $serverPort . ' -t ' . escapeshellarg(APP_ROOT . '/public');
@@ -127,7 +130,7 @@ function auth_cookie(string $username, string $password): string {
 }
 
 echo "Authenticating as Customer VIP (test_cust_alice)...\n";
-$customerCookie = auth_cookie('test_cust_alice', 'Customer#Pass1');
+$customerCookie = auth_cookie('test_cust_alice', $testCustomerPass);
 
 if (empty($customerCookie)) {
     echo "Error: Failed to obtain customer session cookie.\n";

@@ -155,11 +155,12 @@ final class PasswordResetService
         $userId = (int) $reset['user_id'];
 
         Database::transaction(function () use ($userId, $tokenHash, $newHash, $reset) {
-            // Update user password and clear must_change_password
+            // Update user password, clear must_change_password, and revoke persistent remember-me state
             Database::run(
-                'UPDATE users SET password_hash = ?, must_change_password = 0, updated_at = NOW() WHERE id = ?',
+                'UPDATE users SET password_hash = ?, must_change_password = 0, remember_token = NULL, remember_expires_at = NULL, updated_at = NOW() WHERE id = ?',
                 [$newHash, $userId]
             );
+            AuthService::bumpSessionVersion($userId);
 
             // Mark the reset token as consumed
             Database::run(
@@ -183,6 +184,9 @@ final class PasswordResetService
                 ['user_id' => $userId, 'username' => $reset['username']]
             );
         });
+
+        // Clear any remember-me cookie still held by the recovering browser.
+        AuthService::revokeRememberForUser($userId);
 
         return ['ok' => true];
     }

@@ -131,7 +131,7 @@ Three rigorous automated test suites were executed to validate UI structure, sty
 ```
 =================================================================
 ALPHA GARAGE — PRIORITY 10 UI/UX & BOOKING FORM TEST SUITE
-Database: garage_management_system_staging | User: garage_app_staging@localhost
+Database: garage_management_system_staging | User: <STAGING_DB_USER>@localhost
 =================================================================
 
 [CSS] Check 1: forms.css has uniform min-height 44px for inputs/selects ... [PASS]

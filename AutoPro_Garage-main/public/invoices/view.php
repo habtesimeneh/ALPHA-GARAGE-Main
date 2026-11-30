@@ -32,7 +32,7 @@ $submissions = Database::all('SELECT ps.*, pm.name AS method_name FROM payment_s
 $net = InvoiceService::netPaid($id);
 $stampClass = ['Paid' => 'paid', 'Partially Paid' => 'partial', 'Unpaid' => 'unpaid', 'Refunded' => 'unpaid'][$inv['payment_status']];
 $acts = '<button class="btn btn-ghost" type="button" data-print>' . e(t('Print / PDF', 'Print / PDF')) . '</button>';
-if ($inv['payment_status'] !== 'Refunded' && (float) $inv['balance'] > 0) {
+if (in_array($user['role_name'] ?? '', ['customer', 'administrator'], true) && $inv['payment_status'] !== 'Refunded' && (float) $inv['balance'] > 0) {
     $acts .= ' <a class="btn btn-outline btn-gold-outline" href="' . e(url('payments/pay.php?invoice_id=' . $id)) . '">' . e(t('Pay via Bank/Telebirr', 'Pay via Bank/Telebirr')) . '</a>';
 }
 if (can('payments.record') && $inv['payment_status'] !== 'Refunded' && (float) $inv['balance'] > 0) { $acts .= ' <a class="btn btn-primary" href="' . e(url('payments/record.php?invoice_id=' . $id)) . '">' . e(t('Record payment', 'Record payment')) . '</a>'; }

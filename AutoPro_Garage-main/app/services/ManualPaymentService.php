@@ -928,11 +928,12 @@ final class ManualPaymentService
 
     /**
      * Absolute directory path for payment proofs.
+     * Routed through storage_path() so the centralized guards apply (no path traversal,
+     * never inside the public web root, and test mode cannot write to production storage).
      */
     public static function getStorageDir(): string
     {
-        $base = getenv('GMS_STORAGE_PATH') ?: (defined('APP_ROOT') ? APP_ROOT . '/storage' : dirname(__DIR__, 2) . '/storage');
-        return rtrim($base, '/\\') . '/uploads/payment_proofs';
+        return storage_path('uploads/payment_proofs');
     }
 
     /**

@@ -25,7 +25,8 @@ try {
             break;
 
         case 'confirm':
-            AppointmentService::updateStatus($id, 'confirmed');
+            require_permission('appointments.approve');
+            AppointmentService::approveStandard($id, post('notes'));
             flash('success', 'Appointment confirmed.');
             redirect('appointments/');
             break;
@@ -37,6 +38,7 @@ try {
             break;
 
         case 'convert':
+            require_permission('jobs.create');
             $mechId = post_int('mechanic_id') ?: null;
             $jobId = AppointmentService::convertToJob($id, $mechId);
             flash('success', 'Appointment converted to Job Card with Claim Ticket generated! Mechanic and Customer notified via SMS.');

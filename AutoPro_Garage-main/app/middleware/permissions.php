@@ -7,12 +7,27 @@ function can(string $permission): bool
     return $u !== null && in_array($permission, $u['permissions'], true);
 }
 
+/** Alias of can() for explicit permission-check naming compatibility. */
+function hasPermission(string $permission): bool
+{
+    return can($permission);
+}
+
 function can_any(string ...$permissions): bool
 {
     foreach ($permissions as $p) {
         if (can($p)) { return true; }
     }
     return false;
+}
+
+/** Server-side role gate for role-scoped portals such as Customer. */
+function require_role(string ...$roles): void
+{
+    $u = current_user();
+    if (!$u || !in_array($u['role_name'], $roles, true)) {
+        deny('role:' . implode('|', $roles));
+    }
 }
 
 /** Server-side authorisation gate. Failed attempts are written to the audit log. */

@@ -10,9 +10,13 @@ storage/backups/
 storage/staging/
 storage/sessions/
 storage/rate_limits/
+storage/sms/
 storage/mail_spool/
 storage/testing/*
 !storage/testing/.gitignore
+
+# Test runtime storage (sessions, encryption keys, spool, generated artifacts)
+storage_test/
 
 # Private Storage & Sensitive Files
 storage/private/*
@@ -33,6 +37,7 @@ storage/logs/*
 
 # SQL Dumps outside database/ directory
 storage/**/*.sql
+storage/**/*.enc
 *.dump.sql
 *.backup.sql
 

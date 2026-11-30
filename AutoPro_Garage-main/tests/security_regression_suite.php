@@ -42,12 +42,7 @@ spl_autoload_register(function (string $class): void {
 // =========================================================================
 // 1. PREFLIGHT SAFETY ASSERTIONS (FAIL-CLOSED)
 // =========================================================================
-putenv('GMS_TEST_MODE=1');
-putenv('GMS_ALLOW_DESTRUCTIVE_TESTS=1');
-putenv('GMS_DB_NAME=garage_management_system_test');
-putenv('GMS_STORAGE_PATH=' . APP_ROOT . '/storage/testing');
-putenv('GMS_DB_USER=root');
-putenv('GMS_DB_PASS=root');
+require_once __DIR__ . '/_guard.php';
 
 $GLOBALS['config'] = require APP_ROOT . '/app/config/app.php';
 date_default_timezone_set($GLOBALS['config']['timezone']);
@@ -104,8 +99,8 @@ $serverEnv = array_merge($_ENV, getenv(), [
     'GMS_ALLOW_DESTRUCTIVE_TESTS' => '1',
     'GMS_DB_NAME' => 'garage_management_system_test',
     'GMS_STORAGE_PATH' => APP_ROOT . '/storage/testing',
-    'GMS_DB_USER' => 'root',
-    'GMS_DB_PASS' => 'root',
+    'GMS_DB_USER' => getenv('GMS_DB_USER'),
+    'GMS_DB_PASS' => getenv('GMS_DB_PASS'),
 ]);
 
 $serverCmd = escapeshellarg($phpBinary) . ' -c ' . escapeshellarg($phpIni) . ' -S 127.0.0.1:' . $serverPort . ' -t ' . escapeshellarg(APP_ROOT . '/public');
@@ -209,8 +204,12 @@ function post_form(string $jar, string $formPath, string $postPath, array $data)
 }
 
 // Credentials
-$ADMIN_PASS = 'Admin#TestPass2026';
-$DEMO_PASS = 'Demo#TestPass2026';
+$ADMIN_PASS = (string) getenv('TEST_ADMIN_PASS');
+$DEMO_PASS = (string) getenv('TEST_DEMO_PASS');
+if ($ADMIN_PASS === '' || $DEMO_PASS === '') {
+    fwrite(STDERR, "TEST_ADMIN_PASS and TEST_DEMO_PASS must be set.\n");
+    exit(2);
+}
 
 // Global test recorder
 $results = [];
@@ -814,10 +813,13 @@ $suHash = hash('sha256', $suRaw);
 $insSu = $pdo->prepare('INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 30 MINUTE))');
 $insSu->execute([$adminUid, $suHash]);
 $val1 = PasswordResetService::validateToken($suRaw);
-$completeRes = PasswordResetService::completeReset($suRaw, 'NewSecret#TestPass2026!');
+$completeRes = PasswordResetService::completeReset($suRaw, 'NewSecret#' . bin2hex(random_bytes(6)) . '!');
 $val2 = PasswordResetService::validateToken($suRaw);
-// Revert admin password to standard test pass
+// Revert admin password to standard test pass. The completed reset also bumped
+// session_version, so re-authenticate the admin jar before the remaining HTTP tests.
 $pdo->prepare('UPDATE users SET password_hash = ? WHERE id = ?')->execute([AuthService::hash($ADMIN_PASS), $adminUid]);
+@unlink($adminJar);
+[$adminJar] = auth_login('admin', $ADMIN_PASS);
 $t = (microtime(true) - $t0) * 1000;
 $pE6 = ($val1 !== null && !empty($completeRes['ok']) && $val2 === null);
 record_test(

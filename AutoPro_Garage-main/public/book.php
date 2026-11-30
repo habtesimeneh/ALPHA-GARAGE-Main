@@ -15,6 +15,19 @@ require_once __DIR__ . '/../app/bootstrap.php';
 
 $user = require_login();
 
+// PHASE3-F05: the customer self-service booking portal is scoped to customer accounts
+// (administrators may preview). Staff book/convert appointments through the workshop board.
+$role = (string) ($user['role_name'] ?? '');
+if (!in_array($role, ['customer', 'administrator'], true)) {
+    AuditLogger::logSafe('role_scope_denied', 'appointments', null, null, [
+        'actor_user_id' => $user['id'],
+        'role'          => $role,
+        'uri'           => $_SERVER['REQUEST_URI'] ?? '',
+        'reason'        => 'customer_booking_portal',
+    ], 'denied');
+    abort(403, 'The online booking portal is reserved for customer accounts. Staff should book appointments through the workshop board.');
+}
+
 // Garage name for branding
 $garageName = Setting::get('garage_name', 'Alpha Garage');
 

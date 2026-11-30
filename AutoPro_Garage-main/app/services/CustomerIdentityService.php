@@ -5,9 +5,10 @@ declare(strict_types=1);
  * ALPHA GARAGE — CUSTOMER IDENTITY & ACCOUNT LINKING SERVICE
  * 
  * Provides secure, verified account-to-customer linkage.
- * Remediates FIND-110B-02:
+ * Remediates FIND-110B-02 and PHASE3-F01:
  *  - Enforces explicit `customers.user_id` linkage (foreign key to `users.id`).
- *  - Prohibits claiming unverified walk-in records solely through matching email strings.
+ *  - Never treats a matching e-mail address as proof of ownership: e-mail matches are
+ *    resolved only through the verified, single-use token flow below.
  *  - Issues cryptographically secure, time-limited, single-use SHA-256 verification tokens.
  *  - Rejects ambiguous linking when multiple walk-in records share an email.
  *  - Prevents cross-account linking (IDOR), token replay, and concurrency race conditions.
@@ -81,24 +82,10 @@ final class CustomerIdentityService
             return $legacy;
         }
 
-        // 3. Fallback: match by email if existing customer record shares the email
-        if (!empty($user['email'])) {
-            $byEmail = Database::one(
-                'SELECT * FROM customers WHERE email = ? AND is_active = 1 ORDER BY id DESC LIMIT 1',
-                [$user['email']]
-            );
-            if ($byEmail) {
-                if ($hasCol) {
-                    try {
-                        Database::run('UPDATE customers SET user_id = ? WHERE id = ? AND user_id IS NULL', [$userId, $byEmail['id']]);
-                        $byEmail['user_id'] = $userId;
-                    } catch (Throwable $e) {}
-                }
-                return $byEmail;
-            }
-        }
-
-        // 4. Initialize fresh, dedicated customer record for this account
+        // 3. Initialize fresh, dedicated customer record for this account.
+        //    A matching customers.email is NEVER treated as proof of ownership here:
+        //    pre-existing walk-in records are only ever linked via requestLinking() +
+        //    confirmLinking() (verified, single-use e-mail token).
         $phone = !empty($user['phone']) ? $user['phone'] : '+251 90 000 0000';
         $email = !empty($user['email']) ? $user['email'] : null;
 

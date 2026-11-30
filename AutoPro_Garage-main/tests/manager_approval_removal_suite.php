@@ -11,6 +11,7 @@
 declare(strict_types=1);
 
 chdir(__DIR__ . '/..');
+require_once __DIR__ . '/_guard.php';
 require_once __DIR__ . '/../app/bootstrap.php';
 
 $pdo = Database::pdo();

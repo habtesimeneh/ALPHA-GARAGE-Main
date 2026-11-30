@@ -14,7 +14,7 @@ function auth_check(bool $condition, string $message): void
     }
 }
 
-$password = 'Unit#TestPassword2026';
+$password = 'Unit#' . bin2hex(random_bytes(8)) . 'Aa1';
 $hash = AuthService::hash($password);
 auth_check($hash !== $password, 'Passwords must never be stored as plaintext.');
 auth_check(password_verify($password, $hash), 'A hashed password must verify.');
@@ -34,7 +34,7 @@ foreach ([
     'GMS_DB_PORT' => '3306',
     'GMS_DB_NAME' => 'garage_auth_test',
     'GMS_DB_USER' => 'unit_test_user',
-    'GMS_DB_PASS' => 'unit-test-only-placeholder',
+    'GMS_DB_PASS' => bin2hex(random_bytes(16)),
 ] as $name => $value) {
     putenv($name . '=' . $value);
 }

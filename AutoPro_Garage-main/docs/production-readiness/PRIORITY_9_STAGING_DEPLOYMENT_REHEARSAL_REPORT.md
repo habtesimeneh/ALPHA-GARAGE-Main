@@ -16,7 +16,7 @@
 
 This report documents the exhaustive execution of **Priority 9: Isolated Staging Deployment & Full Operational Rehearsal** for the ALPHA GARAGE platform. Following the successful completion of Priorities 1 through 8 (Critical Security Remediation, Architecture Consolidation, Database Optimization, UI/UX Localization Polish, Independent Audit, Production Deployment Planning, Plan Validation, and Blocker Remediation), Priority 9 served as the end-to-end operational dry run to validate the complete production deployment lifecycle.
 
-To guarantee **zero production risk** and adhere to the strict Environment Identity Safety Gate, an isolated staging testbed was established. A dedicated staging database (`garage_management_system_staging`) was created with `utf8mb4_unicode_ci`, fully provisioned with base DDL and 13 tracked migrations, secured with strict least-privilege role accounts (`garage_app_staging` and `garage_migrator_staging`), and populated with synthetic test data across all six application roles.
+To guarantee **zero production risk** and adhere to the strict Environment Identity Safety Gate, an isolated staging testbed was established. A dedicated staging database (`garage_management_system_staging`) was created with `utf8mb4_unicode_ci`, fully provisioned with base DDL and 13 tracked migrations, secured with strict least-privilege role accounts (`<STAGING_DB_USER>` and `garage_migrator_staging`), and populated with synthetic test data across all six application roles.
 
 ### Operational Rehearsal Highlights:
 1. **Safety Boundary Adherence:** Zero operations touched the production database (`garage_management_system`). All 196 production audit records remained cryptographically verified with an unbroken SHA-256 hash chain.
@@ -47,7 +47,7 @@ In strict accordance with Section 1 (Environment Identity and Safety Gate), the 
 | **Existing Applications** | `ALPHA-GARAGE`, `alpha-garage-management-system`, `alpha-garage2` | Local Development Repositories |
 | **Existing Databases** | `garage_management_system` (Production reference), `garage_management_system_test` (Test database), `garage_management_system_staging` (Staging database) | Strict Target Isolation Maintained |
 | **Existing Web Roots** | `C:/MAMP/htdocs` (MAMP default), `C:/MAMP/htdocs/ALPHA-GARAGE/AutoPro_Garage-main/public` (Canonical Root) | Canonical DocumentRoot Identified |
-| **Existing System Users** | Windows User: `hp`, MySQL Users: `root@localhost`, `garage_app_staging@localhost`, `garage_migrator_staging@localhost` | Local Sandboxed Users |
+| **Existing System Users** | Windows User: `hp`, MySQL Users: `root@localhost`, `<STAGING_DB_USER>@localhost`, `garage_migrator_staging@localhost` | Local Sandboxed Users |
 
 > [!IMPORTANT]
 > **Safety Gate Verdict on Host Environment:**
@@ -100,16 +100,16 @@ flowchart TD
     C -->|garage_management_system_staging| D[Base DDL Import]
     D -->|46 Statements Executed| E[Tracked Migrations]
     E -->|13 Migrations Applied| F[Least-Privilege Grants]
-    F -->|garage_app_staging Restricted| G[Synthetic Role Seeding]
+    F -->|<STAGING_DB_USER> Restricted| G[Synthetic Role Seeding]
     G -->|6 Synthetic Users| H[Operational Lifecycle Rehearsal]
 ```
 
 1. **Safety Assertions:** Connection verification confirmed `$db !== 'garage_management_system'`.
 2. **Database Initialization:** `CREATE DATABASE garage_management_system_staging CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`.
-3. **User Creation:** Created `garage_app_staging` (runtime) and `garage_migrator_staging` (migrations).
+3. **User Creation:** Created `<STAGING_DB_USER>` (runtime) and `garage_migrator_staging` (migrations).
 4. **Base DDL Execution:** Parsed and executed `database/database.sql` (46 statements).
 5. **Migration Runner:** Executed `database/migrate.php` sequence across all 13 migration files.
-6. **Least Privilege Enacted:** Revoked global privileges; applied granular per-table permissions to `garage_app_staging`.
+6. **Least Privilege Enacted:** Revoked global privileges; applied granular per-table permissions to `<STAGING_DB_USER>`.
 7. **Synthetic Seeding:** Created 6 synthetic test accounts representing all core user roles.
 
 ---
@@ -123,15 +123,15 @@ The environment configuration mechanism was validated to guarantee that no crede
 | `GMS_DB_HOST` | `127.0.0.1` | Isolated loopback address |
 | `GMS_DB_PORT` | `3306` | Valid TCP port integer |
 | `GMS_DB_NAME` | `garage_management_system_staging` | Strictly non-production database name |
-| `GMS_DB_USER` | `garage_app_staging` | Granular least-privilege runtime account |
-| `GMS_DB_PASS` | `StagingAppPass#2026!Sec` | Distinct staging secret (never production pass) |
+| `GMS_DB_USER` | `<STAGING_DB_USER>` | Granular least-privilege runtime account |
+| `GMS_DB_PASS` | `<STAGING_DB_PASSWORD>` | Distinct staging secret (never production pass) |
 | `GMS_ENCRYPTION_KEY` | `64-character hex key (staging-only)` | Generated via `random_bytes(32)` |
 | `GMS_STORAGE_PATH` | `.../storage/staging` | Outside DocumentRoot; guarded against traversal |
 | `GMS_APP_URL` | `http://localhost/ALPHA-GARAGE/AutoPro_Garage-main/public` | Outbound links strictly canonical |
 | `GMS_DEBUG` | `false` | Zero debug display; all exceptions log closed |
 
 **Environment Variable Availability Test:**
-Calling `Database::pdo()` with environment variables cleanly overrode `app/config/local.php` and connected directly to `garage_management_system_staging` as `garage_app_staging@localhost` with zero warnings or errors.
+Calling `Database::pdo()` with environment variables cleanly overrode `app/config/local.php` and connected directly to `garage_management_system_staging` as `<STAGING_DB_USER>@localhost` with zero warnings or errors.
 
 ---
 
@@ -165,15 +165,15 @@ All 13 migrations are recorded in `schema_migrations` with unique SHA-256 checks
 
 ## 8. Least-Privilege Results
 
-The runtime account `garage_app_staging` was audited against allowed and prohibited operations:
+The runtime account `<STAGING_DB_USER>` was audited against allowed and prohibited operations:
 
 ```
 =================================================================
 ALPHA GARAGE — PRIORITY 9 LEAST PRIVILEGE AUDIT (STAGING)
-Target Database: garage_management_system_staging | Runtime User: garage_app_staging
+Target Database: garage_management_system_staging | Runtime User: <STAGING_DB_USER>
 =================================================================
 
-Connected as: garage_app_staging@localhost
+Connected as: <STAGING_DB_USER>@localhost
 Active database: garage_management_system_staging
 
 Test 1: SELECT on users ... [PASS] Allowed as expected
@@ -273,7 +273,7 @@ Full application workflow smoke tests were executed via `tests/p9_rehearsal/04_f
 ```
 =================================================================
 ALPHA GARAGE — PRIORITY 9 FUNCTIONAL SMOKE TEST SUITE (STAGING)
-Database: garage_management_system_staging | User: garage_app_staging@localhost
+Database: garage_management_system_staging | User: <STAGING_DB_USER>@localhost
 Storage: .../storage/staging
 =================================================================
 

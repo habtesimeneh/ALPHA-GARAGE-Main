@@ -11,11 +11,7 @@ if (PHP_SAPI !== 'cli') {
     exit(1);
 }
 
-putenv('GMS_TEST_MODE=1');
-putenv('GMS_STORAGE_PATH=' . __DIR__ . '/../storage/testing');
-putenv('GMS_DB_NAME=garage_management_system_staging');
-putenv('GMS_DB_USER=garage_app_staging');
-putenv('GMS_DB_PASS=StagingAppPass#2026!Sec');
+require_once __DIR__ . '/_guard.php';
 
 require_once __DIR__ . '/../app/bootstrap.php';
 

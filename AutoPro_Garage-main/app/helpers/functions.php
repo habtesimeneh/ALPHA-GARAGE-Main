@@ -35,11 +35,13 @@ function url(string $path = ''): string
  * Absolute application URL for links that leave the browser session (e-mail).
  * GMS_APP_URL (or local.php 'app_url') should be the public base URL, e.g.
  * https://garage.example.com or https://garage.example.com/public.
- * Falls back to the current request host for local development only.
+ * When unset, only a loopback request host is used (local development); any other
+ * Host header is ignored so spoofed hosts cannot receive e-mailed security tokens.
  */
 function app_url(string $path = ''): string
 {
     static $base = null;
+    static $loggedHostFallback = false;
 
     if ($base === null) {
         $configured = getenv('GMS_APP_URL');
@@ -70,6 +72,17 @@ function app_url(string $path = ''): string
             $https  = !empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off';
             $host   = (string) ($_SERVER['HTTP_HOST'] ?? 'localhost');
             if (!preg_match('/^[A-Za-z0-9.\-:\[\]]+$/', $host)) {
+                $host = 'localhost';
+            }
+            // PHASE3-F03: without a configured base URL, an attacker-controlled Host header
+            // must never choose the domain embedded in e-mailed reset / linking links.
+            // Only loopback hosts are trusted; anything else requires GMS_APP_URL (or app_url).
+            $hostName = trim(preg_replace('/:\d+$/', '', strtolower($host)) ?? $host, '[]');
+            if (!in_array($hostName, ['localhost', '127.0.0.1', '::1'], true)) {
+                if (!$loggedHostFallback) {
+                    app_log('app_url(): untrusted request Host was ignored for outbound links; configure GMS_APP_URL (or app_url).');
+                    $loggedHostFallback = true;
+                }
                 $host = 'localhost';
             }
             $base = ($https ? 'https' : 'http') . '://' . $host . base_url();

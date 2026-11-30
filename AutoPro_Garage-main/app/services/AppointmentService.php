@@ -85,7 +85,7 @@ final class AppointmentService
 
     public static function create(array $d): int
     {
-        return (int) Database::transaction(function () use ($d) {
+        $id = (int) Database::transaction(function () use ($d) {
             $custId = (int) $d['customer_id'];
             $vehId = (int) $d['vehicle_id'];
             $srvId = !empty($d['service_id']) ? (int) $d['service_id'] : null;
@@ -97,6 +97,16 @@ final class AppointmentService
             $veh = Database::one('SELECT id, customer_id, is_active FROM vehicles WHERE id = ?', [$vehId]);
             if (!$cust || !$veh || (int) $veh['customer_id'] !== $custId) {
                 throw new DomainException('Invalid customer or vehicle selection.');
+            }
+            if (!$cust['is_active'] || !$veh['is_active']) {
+                throw new DomainException('Inactive customers or vehicles cannot book appointments.');
+            }
+            $dup = Database::one(
+                'SELECT id FROM appointments WHERE vehicle_id = ? AND appointment_date = ? AND appointment_time = ? AND status <> "cancelled" LIMIT 1',
+                [$vehId, $date, $time]
+            );
+            if ($dup) {
+                throw new DomainException('An appointment for this vehicle at the same date and time already exists.');
             }
 
             $id = Database::insert(
@@ -111,13 +121,41 @@ final class AppointmentService
                 'appointment_number' => $number, 'customer_id' => $custId, 'vehicle_id' => $vehId, 'date' => $date, 'time' => $time
             ]);
 
-            // Notify receptionists & customer via SMS and In-App
-            $aptData = self::find($id);
-            if ($aptData) {
-                SmsService::notifyBookingReceived($aptData);
-            }
-
             return $id;
+        });
+
+        // Send SMS only after successful DB commit; SMS failure never rolls back booking
+        $aptData = self::find($id);
+        if ($aptData) {
+            SmsService::sendSafe(static fn () => SmsService::notifyBookingReceived($aptData));
+        }
+        return $id;
+    }
+
+    /** Step 2a: Receptionist approves a standard appointment. */
+    public static function approveStandard(int $id, ?string $notes = null): void
+    {
+        Database::transaction(function () use ($id, $notes) {
+            $apt = Database::one('SELECT * FROM appointments WHERE id = ? FOR UPDATE', [$id]);
+            if (!$apt) {
+                throw new DomainException('Appointment not found.');
+            }
+            if ($apt['status'] === 'cancelled') {
+                throw new DomainException('A cancelled appointment cannot be approved.');
+            }
+            Database::run(
+                'UPDATE appointments SET status = "confirmed", workflow_stage = "confirmed", manager_notes = COALESCE(?, manager_notes) WHERE id = ?',
+                [$notes ?: null, $id]
+            );
+            AuditLogger::log('appointment_approved', 'appointments', $id, [
+                'status' => $apt['status'],
+                'workflow_stage' => $apt['workflow_stage'] ?? 'pending_reception',
+            ], [
+                'status' => 'confirmed',
+                'workflow_stage' => 'confirmed',
+                'approved_by' => current_user()['id'] ?? null,
+                'reason' => $notes,
+            ]);
         });
     }
 
@@ -143,74 +181,93 @@ final class AppointmentService
      */
     public static function sendToManager(int $id, ?string $notes = null): void
     {
-        Database::transaction(function () use ($id, $notes) {
-            $apt = self::find($id);
-            if (!$apt) {
+        $apt = Database::transaction(function () use ($id, $notes) {
+            $locked = Database::one('SELECT * FROM appointments WHERE id = ? FOR UPDATE', [$id]);
+            if (!$locked) {
                 throw new DomainException('Appointment not found.');
             }
-            if ($apt['status'] === 'cancelled') {
+            if ($locked['status'] === 'cancelled') {
                 throw new DomainException('A cancelled appointment cannot be submitted to manager.');
             }
 
             Database::run(
                 'UPDATE appointments SET workflow_stage = "pending_manager", manager_notes = ? WHERE id = ?',
-                [$notes ?: ($apt['manager_notes'] ?? null), $id]
+                [$notes ?: ($locked['manager_notes'] ?? null), $id]
             );
 
-            AuditLogger::log('appointment_submitted_to_manager', 'appointments', $id, null, [
-                'appointment_number' => $apt['appointment_number'],
-                'notes' => $notes
+            AuditLogger::log('appointment_submitted_to_manager', 'appointments', $id, [
+                'workflow_stage' => $locked['workflow_stage'] ?? 'pending_reception',
+            ], [
+                'appointment_number' => $locked['appointment_number'],
+                'workflow_stage' => 'pending_manager',
+                'notes' => $notes,
             ]);
 
-            SmsService::notifySentToManager($apt);
+            return self::find($id);
         });
+
+        if ($apt) {
+            SmsService::sendSafe(static fn () => SmsService::notifySentToManager($apt));
+        }
     }
 
     /**
-     * Step 3 & 4: Manager approves service booking and returns to Reception
+     * Step 2b: Company Manager approves escalated service booking and returns to Reception
      */
     public static function managerApprove(int $id, ?string $notes = null): void
     {
-        Database::transaction(function () use ($id, $notes) {
-            $apt = self::find($id);
-            if (!$apt) {
+        $updatedApt = Database::transaction(function () use ($id, $notes) {
+            $locked = Database::one('SELECT * FROM appointments WHERE id = ? FOR UPDATE', [$id]);
+            if (!$locked) {
                 throw new DomainException('Appointment not found.');
             }
-            if ($apt['status'] === 'cancelled') {
+            if ($locked['status'] === 'cancelled') {
                 throw new DomainException('A cancelled appointment cannot be approved.');
             }
 
-            $currentUserId = current_user()['id'] ?? 1;
+            $currentUserId = current_user()['id'] ?? null;
             Database::run(
                 'UPDATE appointments SET workflow_stage = "manager_approved", status = "confirmed", manager_approved_by = ?, manager_approved_at = NOW(), manager_notes = ? WHERE id = ?',
-                [$currentUserId, $notes ?: ($apt['manager_notes'] ?? null), $id]
+                [$currentUserId, $notes ?: ($locked['manager_notes'] ?? null), $id]
             );
 
-            AuditLogger::log('appointment_manager_approved', 'appointments', $id, null, [
-                'appointment_number' => $apt['appointment_number'],
+            AuditLogger::log('appointment_manager_approved', 'appointments', $id, [
+                'status' => $locked['status'],
+                'workflow_stage' => $locked['workflow_stage'] ?? null,
+            ], [
+                'appointment_number' => $locked['appointment_number'],
+                'status' => 'confirmed',
+                'workflow_stage' => 'manager_approved',
                 'approved_by' => $currentUserId,
-                'notes' => $notes
+                'notes' => $notes,
             ]);
 
-            $updatedApt = self::find($id);
-            SmsService::notifyManagerApproved($updatedApt ?: $apt);
+            return self::find($id);
         });
+
+        if ($updatedApt) {
+            SmsService::sendSafe(static fn () => SmsService::notifyManagerApproved($updatedApt));
+        }
     }
 
-    /** 1-Click Conversion: Converts an Appointment into a Job Card */
+    /** 1-Click Conversion: Converts an Appointment into a Job Card (concurrency-safe via FOR UPDATE). */
     public static function convertToJob(int $id, ?int $mechanicId = null): int
     {
         return (int) Database::transaction(function () use ($id, $mechanicId) {
-            $apt = self::find($id);
-            if (!$apt) {
+            $locked = Database::one('SELECT * FROM appointments WHERE id = ? FOR UPDATE', [$id]);
+            if (!$locked) {
                 throw new DomainException('Appointment not found.');
             }
-            if ($apt['converted_job_id']) {
-                throw new DomainException('This appointment has already been converted to Job Card #' . $apt['converted_job_number']);
+            if (!empty($locked['converted_job_id'])) {
+                throw new DomainException('This appointment has already been converted to a Job Card.');
             }
-            if ($apt['status'] === 'cancelled') {
+            if ($locked['status'] === 'cancelled') {
                 throw new DomainException('A cancelled appointment cannot be converted to a job card.');
             }
+            if (($locked['workflow_stage'] ?? '') === 'pending_manager') {
+                throw new DomainException('Escalated appointments require Company Manager approval before conversion.');
+            }
+            $apt = self::find($id) ?: $locked;
 
             // Create job card
             $problem = $apt['problem_description'] ?: ($apt['service_name'] ? 'Scheduled service: ' . $apt['service_name'] : 'General service inspection');

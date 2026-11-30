@@ -7,13 +7,41 @@ require_once APP_ROOT . '/app/views/layout.php';
 require_login();
 
 $u = current_user();
-$isStaff = ($u['role_name'] ?? '') !== 'customer' && can_any('payments.view', 'payments.record', 'invoices.view');
+
+// PHASE3-F05: the customer payment portal is scoped to customer accounts (and administrators
+// for preview/support). Staff use the authorised payments desk interfaces instead.
+$role = (string) ($u['role_name'] ?? '');
+if (!in_array($role, ['customer', 'administrator'], true)) {
+    AuditLogger::logSafe('role_scope_denied', 'payments', null, null, [
+        'actor_user_id' => $u['id'],
+        'role'          => $role,
+        'uri'           => $_SERVER['REQUEST_URI'] ?? '',
+        'reason'        => 'customer_payment_portal',
+    ], 'denied');
+    abort(403, 'The online payment portal is reserved for customer accounts. Staff should record payments through the payments desk.');
+}
+
+$isStaff = $role !== 'customer' && can_any('payments.view', 'payments.record', 'invoices.view');
 $invoiceId = get_int('invoice_id') ?: post_int('invoice_id');
 $errors = [];
 $successSubmission = null;
 
 if (get('success') === '1' && get_int('sub_id') > 0) {
     $successSubmission = ManualPaymentService::getSubmission(get_int('sub_id'));
+
+    // PHASE3-F02: never disclose another customer's submission details on the success view.
+    if ($successSubmission) {
+        $mayView = can('payments.view')
+            || in_array((int) ($successSubmission['customer_id'] ?? 0), CustomerIdentityService::getLinkedCustomerIds((int) $u['id']), true);
+        if (!$mayView) {
+            AuditLogger::logSafe('idor_payment_submission_view_blocked', 'payment_submissions', (int) $successSubmission['id'], null, [
+                'actor_user_id'      => $u['id'],
+                'actor_role'         => $role,
+                'submission_customer' => (int) ($successSubmission['customer_id'] ?? 0),
+            ], 'denied');
+            abort(404, 'Payment submission not found.');
+        }
+    }
 }
 
 $inv = $invoiceId ? InvoiceService::find($invoiceId) : null;

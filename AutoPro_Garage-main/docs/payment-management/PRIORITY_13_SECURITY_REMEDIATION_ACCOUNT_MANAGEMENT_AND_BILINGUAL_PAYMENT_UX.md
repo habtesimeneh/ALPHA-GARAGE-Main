@@ -190,7 +190,7 @@ The automated test suite [manual_payment_system_suite.php](file:///c:/MAMP/htdoc
 ```
 =================================================================
 ALPHA GARAGE — MANUAL PAYMENT MANAGEMENT & VERIFICATION SUITE
-Database: garage_management_system_staging | User: garage_app_staging@localhost
+Database: garage_management_system_staging | User: <STAGING_DB_USER>@localhost
 =================================================================
 
 [SCHEMA] Check 1: payment_methods table has code column ... [PASS]

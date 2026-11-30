@@ -265,7 +265,7 @@ The staging rehearsal must be executed in a sandboxed environment matching the p
 ### Step 1: Environment Isolation
 - Hostname: `staging.garage.example.com`
 - Database: `garage_management_system_staging`
-- Web Runtime Account: `garage_app_staging` (password distinct from production)
+- Web Runtime Account: `<STAGING_DB_USER>` (password distinct from production)
 - Migration Account: `garage_migrator_staging` (password distinct from production)
 - Encryption Key: Newly generated 64-character hex key (distinct from production)
 - Public Base URL: `https://staging.garage.example.com`
@@ -274,7 +274,7 @@ The staging rehearsal must be executed in a sandboxed environment matching the p
 ```bash
 mysql -u root -p << 'EOF'
 CREATE DATABASE garage_management_system_staging CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE USER 'garage_app_staging'@'localhost' IDENTIFIED BY 'STAGING_APP_SECRET_XYZ';
+CREATE USER '<STAGING_DB_USER>'@'localhost' IDENTIFIED BY 'STAGING_APP_SECRET_XYZ';
 CREATE USER 'garage_migrator_staging'@'localhost' IDENTIFIED BY 'STAGING_MIG_SECRET_XYZ';
 GRANT ALL PRIVILEGES ON garage_management_system_staging.* TO 'garage_migrator_staging'@'localhost';
 FLUSH PRIVILEGES;
@@ -282,14 +282,14 @@ EOF
 ```
 
 ### Step 3: Apply Corrected Database Grants
-Execute the corrected grants including `videos`, `customer_link_tokens`, and `payment_idempotency_keys` for `garage_app_staging`.
+Execute the corrected grants including `videos`, `customer_link_tokens`, and `payment_idempotency_keys` for `<STAGING_DB_USER>`.
 
 ### Step 4: Baseline Import & Migration Run
 ```bash
 mysql -u garage_migrator_staging -p garage_management_system_staging < database/database.sql
 GMS_DB_NAME=garage_management_system_staging \
 GMS_DB_USER=garage_migrator_staging \
-GMS_DB_PASS=STAGING_MIG_SECRET_XYZ \
+GMS_DB_PASS=<STAGING_DB_PASSWORD> \
 php database/migrate.php
 ```
 
@@ -297,7 +297,7 @@ php database/migrate.php
 ```bash
 GMS_DB_NAME=garage_management_system_staging \
 GMS_DB_USER=garage_migrator_staging \
-GMS_DB_PASS=STAGING_MIG_SECRET_XYZ \
+GMS_DB_PASS=<STAGING_DB_PASSWORD> \
 php database/recover_admin.php
 # Create staging admin: "Staging Admin", username: "staging_admin"
 ```
@@ -305,8 +305,8 @@ php database/recover_admin.php
 ### Step 6: Verify Staging Audit Chain Integrity
 ```bash
 GMS_DB_NAME=garage_management_system_staging \
-GMS_DB_USER=garage_app_staging \
-GMS_DB_PASS=STAGING_APP_SECRET_XYZ \
+GMS_DB_USER=<STAGING_DB_USER> \
+GMS_DB_PASS=<STAGING_DB_PASSWORD> \
 php -r "require 'app/bootstrap.php'; var_dump(AuditLogger::verifyChain());"
 # Output MUST state: All records are intact.
 ```

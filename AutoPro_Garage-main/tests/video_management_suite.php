@@ -14,12 +14,7 @@ declare(strict_types=1);
  */
 
 define('TEST_RUNNING', true);
-putenv('GMS_TEST_MODE=1');
-putenv('GMS_ALLOW_DESTRUCTIVE_TESTS=1');
-putenv('GMS_DB_NAME=garage_management_system_test');
-putenv('GMS_STORAGE_PATH=' . dirname(__DIR__) . '/storage/testing');
-putenv('GMS_DB_USER=root');
-putenv('GMS_DB_PASS=root');
+require_once __DIR__ . '/_guard.php';
 
 require_once __DIR__ . '/../app/bootstrap.php';
 
@@ -188,8 +183,8 @@ $serverEnv = array_merge($_ENV, getenv(), [
     'GMS_ALLOW_DESTRUCTIVE_TESTS' => '1',
     'GMS_DB_NAME' => 'garage_management_system_test',
     'GMS_STORAGE_PATH' => APP_ROOT . '/storage/testing',
-    'GMS_DB_USER' => 'root',
-    'GMS_DB_PASS' => 'root',
+    'GMS_DB_USER' => getenv('GMS_DB_USER'),
+    'GMS_DB_PASS' => getenv('GMS_DB_PASS'),
 ]);
 
 $serverCmd = escapeshellarg($phpBinary) . ' -c ' . escapeshellarg($phpIni) . ' -S 127.0.0.1:' . $serverPort . ' -t ' . escapeshellarg(APP_ROOT . '/public');

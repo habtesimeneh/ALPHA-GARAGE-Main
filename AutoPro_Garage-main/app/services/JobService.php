@@ -48,7 +48,7 @@ final class JobService
 
     public static function create(array $d): int
     {
-        return (int) Database::transaction(function () use ($d) {
+        $res = Database::transaction(function () use ($d): array {
             $veh = Database::one('SELECT id, customer_id, is_active, plate_number, make, model FROM vehicles WHERE id = ? FOR UPDATE', [(int) $d['vehicle_id']]);
             $cust = Database::one('SELECT id, is_active, full_name, phone FROM customers WHERE id = ?', [(int) $d['customer_id']]);
             if (!$veh || !$cust) { throw new DomainException('Customer or vehicle not found.'); }
@@ -84,8 +84,13 @@ final class JobService
                      $d['estimated_completion'] ?: null, $d['mileage_in'] !== '' ? (int) $d['mileage_in'] : null, current_user()['id'] ?? null]);
             }
             $number = Numbering::make('JC', $id);
-            $claimTicket = 'TKT-' . date('Ymd') . '-' . str_pad((string) $id, 4, '0', STR_PAD_LEFT);
-            Database::run('UPDATE job_cards SET job_number = ?, claim_ticket_number = ?, workflow_stage = "assigned" WHERE id = ?', [$number, $claimTicket, $id]);
+            $ticketData = self::generateClaimTicket();
+            $claimTicket = $ticketData['ticket'];
+            if (self::hasColumn('claim_ticket_hash')) {
+                Database::run('UPDATE job_cards SET job_number = ?, claim_ticket_number = ?, claim_ticket_hash = ?, workflow_stage = "assigned" WHERE id = ?', [$number, $claimTicket, $ticketData['hash'], $id]);
+            } else {
+                Database::run('UPDATE job_cards SET job_number = ?, claim_ticket_number = ?, workflow_stage = "assigned" WHERE id = ?', [$number, $claimTicket, $id]);
+            }
             if ($d['mileage_in'] !== '') {
                 Database::run('UPDATE vehicles SET mileage = GREATEST(mileage, ?) WHERE id = ?', [(int) $d['mileage_in'], $veh['id']]);
             }
@@ -100,18 +105,22 @@ final class JobService
 
             self::addUpdate($id, 'status', 'Job card created', null, 'Pending');
             $audit = ['job_number' => $number, 'customer_id' => $cust['id'], 'vehicle_id' => $veh['id'],
-                'mechanic_id' => $mech['id'] ?? null, 'labor_cost' => from_cents($totalLaborCents), 'service_ids' => array_values($serviceIds), 'claim_ticket' => $claimTicket];
+                'mechanic_id' => $mech['id'] ?? null, 'labor_cost' => from_cents($totalLaborCents), 'service_ids' => array_values($serviceIds), 'claim_ticket_issued' => true];
             if ($hasPriority) { $audit['priority'] = $priority; }
             AuditLogger::log('job_created', 'job_cards', $id, null, $audit);
             if ($mech) {
                 AuditLogger::log('mechanic_assigned', 'job_cards', $id, ['mechanic_id' => null], ['mechanic_id' => $mech['id'], 'mechanic' => $mech['full_name']]);
-                $fullJob = self::find($id);
-                if ($fullJob) {
-                    SmsService::notifyMechanicAssigned($fullJob, $mech, $claimTicket);
-                }
             }
-            return $id;
+            return ['id' => $id, 'mech' => $mech, 'ticket' => $claimTicket];
         });
+
+        if ($res['mech']) {
+            $fullJob = self::find((int) $res['id']);
+            if ($fullJob) {
+                SmsService::sendSafe(static fn () => SmsService::notifyMechanicAssigned($fullJob, $res['mech'], $res['ticket']));
+            }
+        }
+        return (int) $res['id'];
     }
 
     /** @param mixed $raw @return array<int,int> unique positive IDs preserving order */
@@ -198,24 +207,36 @@ final class JobService
 
     public static function assign(int $id, ?int $mechanicId): void
     {
-        Database::transaction(function () use ($id, $mechanicId) {
+        $res = Database::transaction(function () use ($id, $mechanicId): array {
             $old = self::lock($id);
             self::assertOpen($old);
             $mech = $mechanicId ? self::activeMechanic($mechanicId) : null;
-            $claimTicket = $old['claim_ticket_number'] ?: ('TKT-' . date('Ymd') . '-' . str_pad((string) $id, 4, '0', STR_PAD_LEFT));
-            Database::run('UPDATE job_cards SET mechanic_id = ?, claim_ticket_number = ?, workflow_stage = "assigned" WHERE id = ?', [$mech['id'] ?? null, $claimTicket, $id]);
+            $claimTicket = $old['claim_ticket_number'];
+            if (!$claimTicket) {
+                $tData = self::generateClaimTicket();
+                $claimTicket = $tData['ticket'];
+                if (self::hasColumn('claim_ticket_hash')) {
+                    Database::run('UPDATE job_cards SET mechanic_id = ?, claim_ticket_number = ?, claim_ticket_hash = ?, workflow_stage = "assigned" WHERE id = ?', [$mech['id'] ?? null, $claimTicket, $tData['hash'], $id]);
+                } else {
+                    Database::run('UPDATE job_cards SET mechanic_id = ?, claim_ticket_number = ?, workflow_stage = "assigned" WHERE id = ?', [$mech['id'] ?? null, $claimTicket, $id]);
+                }
+            } else {
+                Database::run('UPDATE job_cards SET mechanic_id = ?, workflow_stage = "assigned" WHERE id = ?', [$mech['id'] ?? null, $id]);
+            }
             self::addUpdate($id, 'assignment', $mech ? 'Assigned to ' . $mech['full_name'] : 'Mechanic unassigned');
             AuditLogger::log('mechanic_assigned', 'job_cards', $id, ['mechanic_id' => $old['mechanic_id']], ['mechanic_id' => $mech['id'] ?? null, 'mechanic' => $mech['full_name'] ?? null]);
             foreach (array_unique(array_filter([(int) $old['mechanic_id'], (int) ($mech['id'] ?? 0)])) as $mid) {
                 self::syncMechanicAvailability($mid);
             }
-            if ($mech) {
-                $fullJob = self::find($id);
-                if ($fullJob) {
-                    SmsService::notifyMechanicAssigned($fullJob, $mech, $claimTicket);
-                }
-            }
+            return ['mech' => $mech, 'ticket' => $claimTicket];
         });
+
+        if ($res['mech']) {
+            $fullJob = self::find($id);
+            if ($fullJob) {
+                SmsService::sendSafe(static fn () => SmsService::notifyMechanicAssigned($fullJob, $res['mech'], $res['ticket']));
+            }
+        }
     }
 
     public static function changeStatus(int $id, string $new, string $note = ''): void
@@ -307,7 +328,7 @@ final class JobService
     /* ------------------------------------------------------------ Operational Workshop Workflow */
 
     /**
-     * Step 6: Mechanic completes work and notifies Receptionist
+     * Step 7: Mechanic completes work and notifies Accountant & Receptionist
      */
     public static function completeWork(int $id, string $notes = ''): void
     {
@@ -324,7 +345,7 @@ final class JobService
             $oldStatus = $job['status'];
 
             Database::run(
-                'UPDATE job_cards SET status = "Completed", workflow_stage = "work_completed", actual_completion = CURDATE(), 
+                'UPDATE job_cards SET status = "Completed", workflow_stage = "completed", actual_completion = CURDATE(), 
                     work_completed_by = ?, work_completed_at = NOW(), work_completion_notes = ? WHERE id = ?',
                 [$currentUserId, $notes ?: null, $id]
             );
@@ -333,22 +354,22 @@ final class JobService
             AuditLogger::log('job_work_completed', 'job_cards', $id, ['status' => $oldStatus], ['status' => 'Completed', 'notes' => $notes]);
 
             self::syncMechanicAvailability((int) $job['mechanic_id']);
-
-            $fullJob = self::find($id);
-            if ($fullJob) {
-                SmsService::notifyWorkCompleted($fullJob, $fullJob['mechanic_name'] ?? null);
-            }
         });
+
+        $fullJob = self::find($id);
+        if ($fullJob) {
+            SmsService::sendSafe(static fn () => SmsService::notifyWorkCompleted($fullJob, $fullJob['mechanic_name'] ?? null));
+        }
     }
 
     /**
-     * Step 7: Receptionist sends completed job to Finance Manager
+     * Step 7b: Receptionist sends completed job to Finance
      */
     public static function sendToFinance(int $id, ?string $notes = null): void
     {
         Database::transaction(function () use ($id, $notes) {
             $job = self::lock($id);
-            if ($job['status'] !== 'Completed' && $job['workflow_stage'] !== 'work_completed') {
+            if ($job['status'] !== 'Completed' && !in_array($job['workflow_stage'], ['work_completed', 'completed'], true)) {
                 throw new DomainException('Only completed jobs can be submitted to Finance for clearance.');
             }
 
@@ -357,134 +378,167 @@ final class JobService
                 [$id]
             );
 
-            self::addUpdate($id, 'finance', 'Submitted to Finance Manager for billing clearance: ' . ($notes ?: 'Awaiting invoice & payment review'));
+            self::addUpdate($id, 'finance', 'Submitted to Finance for billing clearance: ' . ($notes ?: 'Awaiting invoice & payment review'));
             AuditLogger::log('job_submitted_to_finance', 'job_cards', $id, null, ['notes' => $notes]);
-
-            $fullJob = self::find($id);
-            if ($fullJob) {
-                SmsService::notifySentToFinance($fullJob);
-            }
         });
+
+        $fullJob = self::find($id);
+        if ($fullJob) {
+            SmsService::sendSafe(static fn () => SmsService::notifySentToFinance($fullJob));
+        }
     }
 
     /**
-     * Step 8: Finance Manager inspects billing, payment status, and sends clearance to Reception
+     * Step 8: Accountant inspects billing, payment status, and issues finance clearance
      */
     public static function financeClearance(int $id, ?string $notes = null): array
     {
-        return Database::transaction(function () use ($id, $notes) {
+        $res = Database::transaction(function () use ($id, $notes): array {
             $job = self::lock($id);
 
-            // Ensure invoice exists; if not, create it
-            $inv = Database::one('SELECT id, balance, payment_status, grand_total FROM invoices WHERE job_card_id = ?', [$id]);
+            $inv = Database::one('SELECT id, balance, payment_status, grand_total FROM invoices WHERE job_card_id = ? FOR UPDATE', [$id]);
             if (!$inv) {
-                try {
-                    $invId = InvoiceService::createForJob($id);
-                    $inv = Database::one('SELECT id, balance, payment_status, grand_total FROM invoices WHERE id = ?', [$invId]);
-                } catch (Throwable $e) {
-                    // Invoice generation fallback
-                }
+                $invId = InvoiceService::createForJob($id);
+                $inv = Database::one('SELECT id, balance, payment_status, grand_total FROM invoices WHERE id = ?', [$invId]);
             }
 
             $balance = (float) ($inv['balance'] ?? 0.00);
             $isPaid = ($balance <= 0.01 && ($inv['payment_status'] ?? '') === 'Paid');
             $status = $isPaid ? 'Cleared' : 'Payment Due';
+            $clearFlag = $isPaid ? 1 : 0;
 
             $currentUserId = current_user()['id'] ?? 1;
-            Database::run(
-                'UPDATE job_cards SET workflow_stage = "finance_cleared", finance_status = ?, finance_balance = ?,
-                    finance_reviewed_by = ?, finance_reviewed_at = NOW(), finance_notes = ? WHERE id = ?',
-                [$status, $balance, $currentUserId, $notes ?: null, $id]
-            );
+            if (self::hasColumn('finance_clear')) {
+                Database::run(
+                    'UPDATE job_cards SET workflow_stage = "finance_cleared", finance_status = ?, finance_clear = ?, finance_balance = ?,
+                        finance_reviewed_by = ?, finance_reviewed_at = NOW(), finance_notes = ? WHERE id = ?',
+                    [$status, $clearFlag, $balance, $currentUserId, $notes ?: null, $id]
+                );
+            } else {
+                Database::run(
+                    'UPDATE job_cards SET workflow_stage = "finance_cleared", finance_status = ?, finance_balance = ?,
+                        finance_reviewed_by = ?, finance_reviewed_at = NOW(), finance_notes = ? WHERE id = ?',
+                    [$status, $balance, $currentUserId, $notes ?: null, $id]
+                );
+            }
 
             self::addUpdate($id, 'finance', "Financial clearance issued: {$status} (Outstanding Balance: " . money((string) $balance) . ")");
             AuditLogger::log('job_finance_cleared', 'job_cards', $id, null, [
                 'status' => $status,
+                'finance_clear' => (bool) $clearFlag,
                 'balance' => $balance,
                 'notes' => $notes
             ]);
 
-            $fullJob = self::find($id);
-            if ($fullJob) {
-                SmsService::notifyFinanceCleared($fullJob, $status, (string) $balance);
-            }
-
             return ['status' => $status, 'balance' => $balance, 'invoice' => $inv];
         });
+
+        $fullJob = self::find($id);
+        if ($fullJob) {
+            SmsService::sendSafe(static fn () => SmsService::notifyFinanceCleared($fullJob, $res['status'], (string) $res['balance']));
+        }
+        return $res;
     }
 
     /**
-     * Step 9: Receptionist calls/sends SMS to Customer for vehicle pickup
+     * Step 9a: Receptionist notifies customer for vehicle pickup
      */
     public static function notifyCustomerPickup(int $id): void
     {
-        Database::transaction(function () use ($id) {
+        $ticket = Database::transaction(function () use ($id): string {
             $job = self::lock($id);
-            $ticket = $job['claim_ticket_number'] ?: ('TKT-' . date('Ymd') . '-' . str_pad((string) $id, 4, '0', STR_PAD_LEFT));
+            $ticket = $job['claim_ticket_number'];
+            if (!$ticket) {
+                $tData = self::generateClaimTicket();
+                $ticket = $tData['ticket'];
+                Database::run('UPDATE job_cards SET claim_ticket_number = ? WHERE id = ?', [$ticket, $id]);
+            }
 
             Database::run(
                 'UPDATE job_cards SET workflow_stage = "customer_notified", customer_notified_at = NOW() WHERE id = ?',
                 [$id]
             );
 
-            self::addUpdate($id, 'customer_call', "Customer notified for vehicle pickup via SMS with Claim Ticket {$ticket}.");
-            AuditLogger::log('job_customer_notified_pickup', 'job_cards', $id, null, ['ticket' => $ticket]);
-
-            $fullJob = self::find($id);
-            if ($fullJob) {
-                SmsService::notifyCustomerPickupReady($fullJob, (string) ($fullJob['finance_balance'] ?? 0), $ticket);
-            }
+            self::addUpdate($id, 'customer_call', 'Customer notified for vehicle pickup via SMS.');
+            AuditLogger::log('job_customer_notified_pickup', 'job_cards', $id, null, ['notified' => true]);
+            return $ticket;
         });
+
+        $fullJob = self::find($id);
+        if ($fullJob) {
+            SmsService::sendSafe(static fn () => SmsService::notifyCustomerPickupReady($fullJob, (string) ($fullJob['finance_balance'] ?? 0), $ticket));
+        }
     }
 
     /**
-     * Step 10 & 11: Receptionist verifies Claim Ticket & releases vehicle (or directs unpaid to finance)
+     * Step 9b: Receptionist verifies Claim Ticket & releases/closes vehicle atomically
      */
     public static function releaseVehicle(int $id, string $presentedTicket): void
     {
         Database::transaction(function () use ($id, $presentedTicket) {
             $job = self::lock($id);
-            $expectedTicket = trim($job['claim_ticket_number'] ?? '');
 
-            // Verify claim ticket
-            if ($expectedTicket !== '' && strtoupper(trim($presentedTicket)) !== strtoupper($expectedTicket)) {
-                throw new DomainException("Invalid Claim Ticket presented ('{$presentedTicket}'). Expected ticket is '{$expectedTicket}'.");
+            if ($job['status'] === 'Delivered' || $job['workflow_stage'] === 'delivered' || !empty($job['vehicle_released_at'])) {
+                throw new DomainException('This vehicle has already been released and closed.');
+            }
+            if ($job['status'] !== 'Completed') {
+                throw new DomainException('Vehicle cannot be released until repair work is completed.');
             }
 
-            // Verify payment
-            $inv = Database::one('SELECT balance, payment_status FROM invoices WHERE job_card_id = ?', [$id]);
-            if ($inv && (float) $inv['balance'] > 0.01 && $inv['payment_status'] !== 'Paid') {
-                throw new DomainException('Vehicle cannot be released: Outstanding balance of ' . money($inv['balance']) . ' must be settled with Finance first.');
+            $rl = RateLimiter::check('claim_ticket:' . $id . ':' . client_ip(), 5, 300);
+            if (!$rl['allowed']) {
+                AuditLogger::logSafe('claim_ticket_rate_limited', 'job_cards', $id, null, ['retry_after' => $rl['retry_after']], 'denied');
+                throw new DomainException('Too many invalid claim ticket attempts. Please wait and try again.');
             }
+
+            $expectedTicket = strtoupper(trim((string) ($job['claim_ticket_number'] ?? '')));
+            $givenTicket = strtoupper(trim($presentedTicket));
+            $expectedHash = (string) ($job['claim_ticket_hash'] ?? '');
+
+            $ticketValid = false;
+            if ($givenTicket !== '' && $expectedHash !== '') {
+                $ticketValid = hash_equals($expectedHash, hash('sha256', $givenTicket));
+            } elseif ($givenTicket !== '' && $expectedTicket !== '') {
+                $ticketValid = hash_equals($expectedTicket, $givenTicket);
+            }
+            if (!$ticketValid) {
+                AuditLogger::logSafe('claim_ticket_verification_failed', 'job_cards', $id, null, ['job_number' => $job['job_number']], 'denied');
+                throw new DomainException('Invalid Claim Ticket presented. Vehicle release denied.');
+            }
+
+            self::assertInvoiceSettledForRelease($id, $job);
 
             $currentUserId = current_user()['id'] ?? 1;
             Database::run(
-                'UPDATE job_cards SET workflow_stage = "vehicle_released", vehicle_released_by = ?, vehicle_released_at = NOW() WHERE id = ?',
+                'UPDATE job_cards SET status = "Delivered", workflow_stage = "delivered", vehicle_released_by = ?, vehicle_released_at = NOW(), actual_completion = COALESCE(actual_completion, CURDATE()) WHERE id = ?',
                 [$currentUserId, $id]
             );
 
-            self::addUpdate($id, 'release', "Claim Ticket {$presentedTicket} verified. Vehicle handed over to customer.");
-            AuditLogger::log('job_vehicle_released', 'job_cards', $id, null, [
-                'ticket' => $presentedTicket,
-                'released_by' => $currentUserId
+            self::addUpdate($id, 'release', 'Claim Ticket verified. Vehicle released to customer and job closed.');
+            AuditLogger::log('job_vehicle_released', 'job_cards', $id, ['status' => $job['status']], [
+                'status' => 'Delivered',
+                'workflow_stage' => 'delivered',
+                'released_by' => $currentUserId,
+                'ticket_verified' => true,
             ]);
-
-            $fullJob = self::find($id);
-            if ($fullJob) {
-                SmsService::notifyVehicleReleased($fullJob);
-            }
         });
+
+        $fullJob = self::find($id);
+        if ($fullJob) {
+            SmsService::sendSafe(static fn () => SmsService::notifyVehicleReleased($fullJob));
+        }
     }
 
     /**
-     * Step 12 & 13: Manager signs off final vehicle delivery
+     * Company Manager final delivery sign-off (cannot bypass unpaid financial obligations)
      */
     public static function managerDeliver(int $id, ?string $signoffNotes = null): void
     {
         Database::transaction(function () use ($id, $signoffNotes) {
             $job = self::lock($id);
-            $currentUserId = current_user()['id'] ?? 1;
+            self::assertInvoiceSettledForRelease($id, $job);
 
+            $currentUserId = current_user()['id'] ?? 1;
             Database::run(
                 'UPDATE job_cards SET status = "Delivered", workflow_stage = "delivered", delivered_by = ?, delivered_at = NOW(), actual_completion = COALESCE(actual_completion, CURDATE()) WHERE id = ?',
                 [$currentUserId, $id]
@@ -496,15 +550,49 @@ final class JobService
                 'delivered_by' => $currentUserId,
                 'notes' => $signoffNotes
             ]);
-
-            $fullJob = self::find($id);
-            if ($fullJob) {
-                SmsService::notifyDeliveryFinalized($fullJob);
-            }
         });
+
+        $fullJob = self::find($id);
+        if ($fullJob) {
+            SmsService::sendSafe(static fn () => SmsService::notifyDeliveryFinalized($fullJob));
+        }
     }
 
     /* ------------------------------------------------------------ internals */
+    /** Verify invoice, verified payments ledger, and finance clearance inside an active transaction. */
+    private static function assertInvoiceSettledForRelease(int $jobId, array $job): array
+    {
+        $inv = Database::one('SELECT id, grand_total, balance, payment_status FROM invoices WHERE job_card_id = ? FOR UPDATE', [$jobId]);
+        if (!$inv) {
+            throw new DomainException('Vehicle cannot be released: No finalized invoice exists for this job card.');
+        }
+        $paid = InvoiceService::netPaid((int) $inv['id']);
+        $grandCents = to_cents((string) $inv['grand_total']);
+        $balanceCents = max(0, $grandCents - $paid['net']);
+        if (($job['finance_status'] ?? '') !== 'Cleared' || $balanceCents > 0 || $inv['payment_status'] !== 'Paid') {
+            throw new DomainException('Vehicle cannot be released: Outstanding balance of ' . money(from_cents($balanceCents)) . ' must be settled and cleared by Finance first.');
+        }
+        return $inv;
+    }
+
+    /** @return array{ticket:string,hash:string} */
+    private static function generateClaimTicket(): array
+    {
+        $ticket = 'TKT-' . strtoupper(bin2hex(random_bytes(16)));
+        return ['ticket' => $ticket, 'hash' => hash('sha256', $ticket)];
+    }
+
+    private static function hasColumn(string $col): bool
+    {
+        static $cache = [];
+        if (array_key_exists($col, $cache)) { return $cache[$col]; }
+        try {
+            $cache[$col] = Database::one("SHOW COLUMNS FROM job_cards LIKE ?", [$col]) !== null;
+        } catch (Throwable $e) {
+            $cache[$col] = false;
+        }
+        return $cache[$col];
+    }
     private static function lock(int $id): array
     {
         $j = Database::one('SELECT * FROM job_cards WHERE id = ? FOR UPDATE', [$id]);

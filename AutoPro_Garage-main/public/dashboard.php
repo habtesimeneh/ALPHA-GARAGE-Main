@@ -29,9 +29,10 @@ switch ($user['role_name']) {
         require APP_ROOT . '/app/views/dashboards/mechanic.php';
         break;
 
-    case 'inventory_manager':
+    case 'company_manager':
+    case 'inventory_manager': // Legacy pre-migration alias
         require_permission('dashboard.view');
-        require APP_ROOT . '/app/views/dashboards/inventory.php';
+        require APP_ROOT . '/app/views/dashboards/company_manager.php';
         break;
 
     case 'accountant':

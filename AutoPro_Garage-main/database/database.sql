@@ -165,7 +165,7 @@ CREATE TABLE job_updates (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   job_id INT UNSIGNED NOT NULL,
   user_id INT UNSIGNED NULL,
-  update_type ENUM('status','note','labor','assignment','parts') NOT NULL,
+  update_type ENUM('status','note','labor','assignment','parts','finance','release','delivery','customer_call') NOT NULL,
   old_status VARCHAR(30) NULL,
   new_status VARCHAR(30) NULL,
   note TEXT NULL,

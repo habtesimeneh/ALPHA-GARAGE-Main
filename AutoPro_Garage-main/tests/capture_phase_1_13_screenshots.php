@@ -7,6 +7,14 @@ declare(strict_types=1);
  * using Headless Google Chrome with authentic sessions and Ethiopic font rendering.
  */
 
+require_once __DIR__ . '/_guard.php';
+$testCustomerPass = (string) getenv('TEST_CUSTOMER_PASS');
+$ADMIN_PASS = (string) getenv('TEST_ADMIN_PASS');
+$DEMO_PASS = (string) getenv('TEST_DEMO_PASS');
+if ($testCustomerPass === '' || $ADMIN_PASS === '' || $DEMO_PASS === '') {
+    fwrite(STDERR, "TEST_CUSTOMER_PASS, TEST_ADMIN_PASS and TEST_DEMO_PASS must be set.\n");
+    exit(2);
+}
 require_once __DIR__ . '/../app/bootstrap.php';
 
 $phpBinary = 'C:\\MAMP\\bin\\php\\php8.3.1\\php.exe';
@@ -31,10 +39,7 @@ $descriptors = [
 $serverEnv = array_merge($_ENV, getenv(), [
     'GMS_TEST_MODE' => '1',
     'GMS_ALLOW_DESTRUCTIVE_TESTS' => '1',
-    'GMS_DB_NAME' => 'garage_management_system_test',
     'GMS_STORAGE_PATH' => APP_ROOT . '/storage/testing',
-    'GMS_DB_USER' => 'root',
-    'GMS_DB_PASS' => 'root',
 ]);
 
 $serverCmd = escapeshellarg($phpBinary) . ' -c ' . escapeshellarg($phpIni) . ' -S 127.0.0.1:' . $serverPort . ' -t ' . escapeshellarg(APP_ROOT . '/public');
@@ -105,12 +110,12 @@ function auth_cookie(string $username, string $password): string {
 
 echo "Generating authenticated session cookies...\n";
 $cookies = [
-    'admin' => auth_cookie('admin', 'Admin#TestPass2026'),
-    'reception' => auth_cookie('reception', 'Demo#TestPass2026'),
-    'mechanic' => auth_cookie('mechanic1', 'Demo#TestPass2026'),
-    'stock' => auth_cookie('stock', 'Demo#TestPass2026'),
-    'accounts' => auth_cookie('accounts', 'Demo#TestPass2026'),
-    'customer' => auth_cookie('test_cust_alice', 'Customer#Pass1'),
+    'admin' => auth_cookie('admin', $ADMIN_PASS),
+    'reception' => auth_cookie('reception', $DEMO_PASS),
+    'mechanic' => auth_cookie('mechanic1', $DEMO_PASS),
+    'stock' => auth_cookie('stock', $DEMO_PASS),
+    'accounts' => auth_cookie('accounts', $DEMO_PASS),
+    'customer' => auth_cookie('test_cust_alice', $testCustomerPass),
 ];
 
 $views = [

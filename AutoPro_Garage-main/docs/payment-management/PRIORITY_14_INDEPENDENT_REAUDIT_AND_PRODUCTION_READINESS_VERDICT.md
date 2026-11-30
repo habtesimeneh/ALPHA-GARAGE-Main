@@ -466,7 +466,7 @@ The auditor executed the automated regression suite `tests/manual_payment_system
 ```
 =================================================================
 ALPHA GARAGE — MANUAL PAYMENT MANAGEMENT & VERIFICATION SUITE
-Database: garage_management_system_staging | User: garage_app_staging@localhost
+Database: garage_management_system_staging | User: <STAGING_DB_USER>@localhost
 =================================================================
 
 [SCHEMA] Checks 1–9: Tables, columns, foreign keys & ENUMs ................. [PASS] (9/9)
@@ -503,7 +503,7 @@ MANUAL PAYMENT SYSTEM SUITE RESULT: 100 / 100 tests PASSED (100%)
 ### Reproducibility:
 - **Zero Test Flakiness**: The suite executes deterministically in under 3.5 seconds.
 - **Isolated Transactions**: All mock entities are created with unique test run identifiers (`TX-P13-...`) and cleaned up safely.
-- **Least-Privilege Compliant**: Operates under standard `garage_app_staging` permissions without requiring root or DBA privileges.
+- **Least-Privilege Compliant**: Operates under standard `<STAGING_DB_USER>` permissions without requiring root or DBA privileges.
 
 ---
 

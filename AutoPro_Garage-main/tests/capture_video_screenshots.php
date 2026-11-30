@@ -5,6 +5,12 @@ declare(strict_types=1);
  * ALPHA GARAGE — VIDEO GALLERY & MANAGEMENT SCREENSHOT CAPTURE
  */
 
+require_once __DIR__ . '/_guard.php';
+$ADMIN_PASS = (string) getenv('TEST_ADMIN_PASS');
+if ($ADMIN_PASS === '') {
+    fwrite(STDERR, "TEST_ADMIN_PASS must be set for authenticated capture.\n");
+    exit(2);
+}
 require_once __DIR__ . '/../app/bootstrap.php';
 
 $phpBinary = 'C:\\MAMP\\bin\\php\\php8.3.1\\php.exe';
@@ -25,10 +31,7 @@ $descriptors = [
 $serverEnv = array_merge($_ENV, getenv(), [
     'GMS_TEST_MODE' => '1',
     'GMS_ALLOW_DESTRUCTIVE_TESTS' => '1',
-    'GMS_DB_NAME' => 'garage_management_system', // Use production DB so all showroom videos show!
     'GMS_STORAGE_PATH' => APP_ROOT . '/storage/testing',
-    'GMS_DB_USER' => 'root',
-    'GMS_DB_PASS' => 'root',
 ]);
 
 $serverCmd = escapeshellarg($phpBinary) . ' -c ' . escapeshellarg($phpIni) . ' -S 127.0.0.1:' . $serverPort . ' -t ' . escapeshellarg(APP_ROOT . '/public');
@@ -117,8 +120,7 @@ function auth_cookie(string $username, string $password): string {
 }
 
 echo "Authenticating as Administrator (admin)...\n";
-$adminCookie = auth_cookie('admin', 'Admin#Pass1');
-echo "Admin Cookie: $adminCookie\n";
+$adminCookie = auth_cookie('admin', $ADMIN_PASS);
 
 $targets = [
     [

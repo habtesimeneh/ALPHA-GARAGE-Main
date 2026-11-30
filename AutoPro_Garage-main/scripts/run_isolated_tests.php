@@ -43,8 +43,12 @@ echo "=================================================================\n\n";
 // =========================================================================
 $testDbName = 'garage_management_system_test';
 $testStorage = APP_ROOT . '/storage/testing';
-$dbUser = getenv('GMS_DB_USER') ?: 'root';
-$dbPass = getenv('GMS_DB_PASS') ?: 'root';
+$dbUser = (string) getenv('GMS_DB_USER');
+$dbPass = (string) getenv('GMS_DB_PASS');
+if ($dbUser === '' || $dbPass === '') {
+    fwrite(STDERR, "Set GMS_DB_USER and GMS_DB_PASS for the dedicated test database.\n");
+    exit(2);
+}
 $dbHost = getenv('GMS_DB_HOST') ?: '127.0.0.1';
 $dbPort = (int) (getenv('GMS_DB_PORT') ?: 3306);
 
@@ -58,6 +62,7 @@ putenv("GMS_DB_PASS=$dbPass");
 putenv("GMS_DB_HOST=$dbHost");
 putenv("GMS_DB_PORT=$dbPort");
 
+require_once APP_ROOT . '/tests/_guard.php';
 require_once APP_ROOT . '/app/helpers/functions.php';
 
 // Safety Guard: Storage path validation

@@ -7,12 +7,7 @@ declare(strict_types=1);
  */
 
 define('APP_ROOT', str_replace('\\', '/', dirname(__DIR__, 2)));
-putenv('GMS_TEST_MODE=1');
-putenv('GMS_ALLOW_DESTRUCTIVE_TESTS=1');
-putenv('GMS_DB_NAME=garage_management_system_test');
-putenv('GMS_STORAGE_PATH=' . APP_ROOT . '/storage/testing');
-putenv('GMS_DB_USER=root');
-putenv('GMS_DB_PASS=root');
+require_once __DIR__ . '/../_guard.php';
 
 $GLOBALS['config'] = require APP_ROOT . '/app/config/app.php';
 require_once APP_ROOT . '/app/helpers/functions.php';

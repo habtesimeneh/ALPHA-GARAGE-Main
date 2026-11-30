@@ -16,8 +16,13 @@ if (is_post()) {
     if (!$errors) {
         Database::transaction(function () use ($user, $new) {
             Database::run('UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?', [AuthService::hash($new), $user['id']]);
+            AuthService::bumpSessionVersion((int) $user['id']);
             AuditLogger::log('password_changed', 'users', (int) $user['id'], null, ['by' => 'self']);   // never logs the password itself
         });
+        // Keep this device signed in; every other device's session version no longer matches.
+        $_SESSION['sv'] = AuthService::sessionVersionFor((int) $user['id']);
+        // PHASE3-F04: a password change revokes any persistent remember-me session.
+        AuthService::clearRememberForCurrentUser();
         session_regenerate_id(true);
         flash('success', t('Password updated.', 'Password updated.'));
         redirect($user['role_name'] === 'customer' ? 'customer.php' : 'dashboard.php');

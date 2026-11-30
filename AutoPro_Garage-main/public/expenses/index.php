@@ -21,6 +21,28 @@ $values = ['category' => 'other', 'description' => '', 'amount' => '', 'expense_
 
 if (is_post()) {
     require_post();
+    $expAction = post('action');
+    if (in_array($expAction, ['approve', 'reject'], true)) {
+        require_permission('expenses.approve');
+        $expId = post_int('id');
+        $newStatus = $expAction === 'approve' ? 'approved' : 'rejected';
+        Database::transaction(static function () use ($expId, $newStatus): void {
+            $row = Database::one('SELECT id, approval_status, recorded_by FROM expenses WHERE id = ? FOR UPDATE', [$expId]);
+            if (!$row) {
+                throw new DomainException('Expense not found.');
+            }
+            if ((int) ($row['recorded_by'] ?? 0) === (int) (current_user()['id'] ?? 0)) {
+                throw new DomainException('Self-approval of expenses is prohibited.');
+            }
+            Database::run(
+                'UPDATE expenses SET approval_status = ?, approved_by = ?, approved_at = NOW(), approval_notes = ? WHERE id = ?',
+                [$newStatus, (int) current_user()['id'], post('notes', '') ?: null, $expId]
+            );
+            AuditLogger::log('expense_' . $newStatus, 'expenses', $expId, ['approval_status' => $row['approval_status']], ['approval_status' => $newStatus]);
+        });
+        flash('success', t('Expense ' . $newStatus . '.', 'Expense ' . $newStatus . '.'));
+        redirect('expenses/');
+    }
     require_permission('expenses.manage');
     $values = [
         'category' => post('category'),

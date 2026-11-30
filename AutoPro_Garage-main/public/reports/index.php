@@ -3,7 +3,7 @@ declare(strict_types=1);
 require __DIR__ . '/../../app/bootstrap.php';
 require_once APP_ROOT . '/app/views/layout.php';
 require_login();
-require_permission('reports.view', 'reports.financial', 'reports.inventory', 'audit.view');
+require_permission('reports.view', 'reports.financial', 'reports.inventory', 'reports.performance', 'audit.view');
 
 $avail = ReportService::available();
 $key = get('report', (string) array_key_first($avail));

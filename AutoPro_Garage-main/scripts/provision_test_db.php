@@ -22,8 +22,8 @@ define('APP_ROOT', dirname(__DIR__));
 $options = getopt('', ['no-seed', 'admin-pass:', 'demo-pass:', 'db-name:']);
 $targetDb = (string) ($options['db-name'] ?? getenv('GMS_TEST_DB_NAME') ?: 'garage_management_system_test');
 $noSeed = isset($options['no-seed']);
-$adminPassword = (string) ($options['admin-pass'] ?? getenv('ADMIN_PASS') ?: 'Admin#TestPass2026');
-$demoPassword = (string) ($options['demo-pass'] ?? getenv('DEMO_PASS') ?: 'Demo#TestPass2026');
+$adminPassword = (string) ($options['admin-pass'] ?? getenv('ADMIN_PASS') ?: '');
+$demoPassword = (string) ($options['demo-pass'] ?? getenv('DEMO_PASS') ?: '');
 
 // =========================================================================
 // 1. STRICT SAFETY BOUNDARY CHECKS
@@ -42,6 +42,11 @@ if (!str_ends_with($targetDb, '_test')) {
 
 if (!preg_match('/^[a-zA-Z0-9_]+$/', $targetDb)) {
     fwrite(STDERR, "\nFATAL ERROR: Target database name contains invalid characters.\n\n");
+    exit(2);
+}
+
+if (!$noSeed && ($adminPassword === '' || $demoPassword === '')) {
+    fwrite(STDERR, "\nSeed accounts require operator-supplied passwords: set ADMIN_PASS and DEMO_PASS (or --admin-pass/--demo-pass), or pass --no-seed.\n\n");
     exit(2);
 }
 
@@ -73,8 +78,12 @@ echo "[1/7] Test storage directories initialized at storage/testing/\n";
 // =========================================================================
 // 3. DATABASE CREATION & CONNECTION VALIDATION
 // =========================================================================
-$provisionUser = getenv('GMS_PROVISION_DB_USER') ?: 'root';
-$provisionPass = getenv('GMS_PROVISION_DB_PASS') ?: 'root';
+$provisionUser = (string) (getenv('GMS_PROVISION_DB_USER') ?: getenv('GMS_DB_USER') ?: '');
+$provisionPass = (string) (getenv('GMS_PROVISION_DB_PASS') ?: getenv('GMS_DB_PASS') ?: '');
+if ($provisionUser === '' || $provisionPass === '') {
+    fwrite(STDERR, "\nProvisioning credentials are required: set GMS_PROVISION_DB_USER/GMS_PROVISION_DB_PASS (or GMS_DB_USER/GMS_DB_PASS).\n\n");
+    exit(2);
+}
 $host = getenv('GMS_DB_HOST') ?: '127.0.0.1';
 $port = (int) (getenv('GMS_DB_PORT') ?: 3306);
 
@@ -310,6 +319,8 @@ if ($noSeed) {
     putenv("GMS_DB_NAME=$targetDb");
     putenv("GMS_DB_USER=$provisionUser");
     putenv("GMS_DB_PASS=$provisionPass");
+    putenv("GMS_DB_HOST=$host");
+    putenv("GMS_DB_PORT=$port");
     putenv("GMS_TEST_MODE=1");
     putenv("GMS_ALLOW_DESTRUCTIVE_TESTS=1");
     putenv("GMS_STORAGE_PATH=$testStorageDir");

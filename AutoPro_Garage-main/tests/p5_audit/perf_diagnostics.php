@@ -27,6 +27,7 @@ foreach ($roles as $roleKey => $username) {
     }
     
     $_SESSION['uid'] = (int) $user['id'];
+    $_SESSION['sv'] = AuthService::sessionVersionFor((int) $user['id']);
     $_SESSION['last_activity'] = time();
     $_SESSION['started_at'] = time();
     $_SESSION['ua'] = hash('sha256', user_agent());

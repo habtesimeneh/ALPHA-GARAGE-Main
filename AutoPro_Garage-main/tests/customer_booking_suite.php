@@ -5,6 +5,7 @@ declare(strict_types=1);
  * ALPHA GARAGE — CUSTOMER DASHBOARD BOOK SERVICE VERIFICATION SUITE
  */
 
+require_once __DIR__ . '/_guard.php';
 require_once __DIR__ . '/../app/bootstrap.php';
 require_once APP_ROOT . '/app/views/layout.php';
 
@@ -41,6 +42,7 @@ assert_test("Customer record resolved for test_cust_alice", !empty($aliceCust) &
 
 // Render customer dashboard to buffer and inspect
 $_SESSION['uid'] = $aliceUser['id'];
+$_SESSION['sv'] = AuthService::sessionVersionFor((int) $aliceUser['id']);
 $GLOBALS['test_user'] = 'test_cust_alice';
 $_SERVER['SCRIPT_NAME'] = '/public/customer.php';
 
@@ -138,7 +140,7 @@ assert_test("New vehicle registered under Alice customer_id", !empty($checkNewVe
 // --- Section 4: Live HTTP Web Requests & Bilingual Rendering ---
 echo "\n--- Section 4: Live HTTP Web Requests & Bilingual Rendering ---\n";
 
-$baseUrl = 'http://localhost/ALPHA-GARAGE/AutoPro_Garage-main/public';
+$baseUrl = rtrim(getenv('BASE') ?: 'http://127.0.0.1:8080/', '/');
 $cookieJar = tempnam(sys_get_temp_dir(), 'alice_cookie_');
 
 // 4.0 Authenticate Alice
@@ -152,7 +154,11 @@ curl_close($ch);
 preg_match('/name="_csrf"\s+value="([^"]+)"/', $loginHtml, $m);
 $csrf = $m[1] ?? '';
 
-$alicePass = (isset($aliceUser['password_hash']) && password_verify('Customer123!', $aliceUser['password_hash'])) ? 'Customer123!' : 'Customer#Pass1';
+$alicePass = (string) getenv('TEST_CUSTOMER_PASS');
+if ($alicePass === '') {
+    fwrite(STDERR, "TEST_CUSTOMER_PASS must be set for live HTTP login assertions.\n");
+    exit(2);
+}
 
 $ch = curl_init("$baseUrl/login.php");
 curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);

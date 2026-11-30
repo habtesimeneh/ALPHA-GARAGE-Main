@@ -37,7 +37,7 @@ if (is_post()) {
                 if (strtolower(trim($v['email'])) !== strtolower(trim($u['email']))) {
                     CustomerIdentityService::invalidateTokensForUser((int) $id);
                 }
-                if ($pw !== '') { Database::run('UPDATE users SET password_hash=?, must_change_password=1 WHERE id=?', [AuthService::hash($pw), $id]); }
+                if ($pw !== '') { Database::run('UPDATE users SET password_hash=?, must_change_password=1, remember_token = NULL, remember_expires_at = NULL WHERE id=?', [AuthService::hash($pw), $id]); AuthService::bumpSessionVersion((int) $id); }
                 $act = ((int) $u['role_id'] !== (int) $v['role_id']) ? 'user_role_changed' : ($u['is_active'] != $v['is_active'] ? ($v['is_active'] ? 'user_activated' : 'user_deactivated') : 'user_updated');
                 AuditLogger::log($act, 'users', $id, ['full_name' => $u['full_name'], 'email' => $u['email'], 'role_id' => $u['role_id'], 'is_active' => $u['is_active']],
                     ['full_name' => $v['full_name'], 'email' => $v['email'], 'role_id' => $v['role_id'], 'is_active' => $v['is_active'], 'password_reset' => $pw !== '']);

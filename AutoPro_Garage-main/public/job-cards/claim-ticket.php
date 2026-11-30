@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require __DIR__ . '/../../app/bootstrap.php';
 $user = require_login();
+require_permission('jobs.view_all', 'jobs.release_vehicle', 'jobs.create');
 
 $id = get_int('id');
 $j = JobService::find($id);

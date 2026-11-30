@@ -10,6 +10,46 @@ final class AuthService
     /** Remember-me cookie name. */
     private const REMEMBER_COOKIE = 'GMS_REMEMBER';
 
+    /** users.session_version is feature-detected so an older database still runs before the migration is applied. */
+    private static ?bool $sessionVersionSupported = null;
+
+    public static function sessionVersionSupported(): bool
+    {
+        if (self::$sessionVersionSupported !== null) {
+            return self::$sessionVersionSupported;
+        }
+        try {
+            self::$sessionVersionSupported = (int) Database::value(
+                "SELECT COUNT(*) FROM information_schema.COLUMNS
+                 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'session_version'"
+            ) > 0;
+        } catch (Throwable $e) {
+            self::$sessionVersionSupported = false;
+        }
+        return self::$sessionVersionSupported;
+    }
+
+    /** Invalidates sessions on every other device after a password change/reset or staff reset. */
+    public static function bumpSessionVersion(int $userId): void
+    {
+        if (!self::sessionVersionSupported()) {
+            return;
+        }
+        Database::run('UPDATE users SET session_version = session_version + 1 WHERE id = ?', [$userId]);
+    }
+
+    public static function sessionVersionFor(int $userId): int
+    {
+        if (!self::sessionVersionSupported()) {
+            return 0;
+        }
+        try {
+            return (int) Database::value('SELECT session_version FROM users WHERE id = ?', [$userId]);
+        } catch (Throwable $e) {
+            return 0;
+        }
+    }
+
     /** @return array{ok:bool,error:?string,role_name:?string} */
     public static function attempt(string $username, string $password, bool $remember = false): array
     {
@@ -31,8 +71,9 @@ final class AuthService
             return ['ok' => false, 'error' => 'Too many failed attempts. Please wait ' . $cfg['lockout_minutes'] . ' minutes and try again.', 'role_name' => null];
         }
 
+        $svSelect = self::sessionVersionSupported() ? ', u.session_version' : '';
         $user = Database::one(
-            'SELECT u.id, u.username, u.password_hash, u.is_active, r.name AS role_name
+            'SELECT u.id, u.username, u.password_hash, u.is_active' . $svSelect . ', r.name AS role_name
              FROM users u LEFT JOIN roles r ON r.id = u.role_id WHERE u.username = ? OR LOWER(u.email) = LOWER(?)',
             [$username, $username]
         );
@@ -47,6 +88,7 @@ final class AuthService
             }
             $authenticatedSession = [
                 'uid' => (int) $user['id'],
+                'sv' => (int) ($user['session_version'] ?? 0),
                 'started_at' => time(),
                 'last_activity' => time(),
                 'ua' => hash('sha256', user_agent()),
@@ -119,8 +161,9 @@ final class AuthService
         $tokenHash = hash('sha256', $cookie);
         $now = date('Y-m-d H:i:s');
 
+        $svSelect = self::sessionVersionSupported() ? ', u.session_version' : '';
         $user = Database::one(
-            'SELECT u.id, u.username, u.full_name, u.email, u.role_id, u.must_change_password, r.name AS role_name, r.label AS role_label
+            'SELECT u.id, u.username, u.full_name, u.email, u.role_id, u.must_change_password' . $svSelect . ', r.name AS role_name, r.label AS role_label
              FROM users u JOIN roles r ON r.id = u.role_id
              WHERE u.remember_token = ? AND u.remember_expires_at > ? AND u.is_active = 1',
             [$tokenHash, $now]
@@ -145,6 +188,7 @@ final class AuthService
         session_regenerate_id(true);
         $authenticatedSession = [
             'uid' => (int) $user['id'],
+            'sv' => (int) ($user['session_version'] ?? 0),
             'started_at' => time(),
             'last_activity' => time(),
             'ua' => hash('sha256', user_agent()),
@@ -173,6 +217,13 @@ final class AuthService
         if ($u) {
             self::clearRememberToken((int) $u['id']);
         }
+        self::clearRememberCookie();
+    }
+
+    /** Revoke a specific user's persistent remember-me token and clear the browser cookie. */
+    public static function revokeRememberForUser(int $userId): void
+    {
+        self::clearRememberToken($userId);
         self::clearRememberCookie();
     }
 

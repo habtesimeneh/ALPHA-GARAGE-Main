@@ -26,8 +26,9 @@ $stockParts = ($canProgress && can('jobs.request_parts') && $isOpen) ? Database:
 $mechanics = can('jobs.assign') && $isOpen ? Database::all('SELECT id, full_name, availability FROM mechanics WHERE is_active = 1 ORDER BY full_name') : [];
 $act = url('job-cards/action.php');
 
+$canViewClaimTicket = can('jobs.release') || can('jobs.create') || can('jobs.deliver');
 $actions = '<button class="btn btn-ghost no-print" type="button" data-print>' . e(t('🖨 Print Job Card', '🖨 Print Job Card')) . '</button>';
-if (!empty($j['claim_ticket_number'])) {
+if ($canViewClaimTicket && !empty($j['claim_ticket_number'])) {
     $actions .= '<a class="btn btn-ghost" href="' . e(url('job-cards/claim-ticket.php?id=' . $id)) . '" target="_blank">' . e(t('🎫 Claim Ticket', '🎫 Claim Ticket')) . '</a>';
 }
 if (can('jobs.edit') && ($isOpen || $j['status'] === 'Completed')) { $actions .= '<a class="btn btn-ghost" href="' . e(url('job-cards/form.php?id=' . $id)) . '">' . e(t('Edit Details', 'Edit Details')) . '</a>'; }
@@ -35,7 +36,7 @@ if ($j['invoice_id'] && can('invoices.view')) { $actions .= '<a class="btn btn-g
 elseif (!$j['invoice_id'] && in_array($j['status'], ['Completed', 'Delivered'], true) && can('invoices.create')) { $actions .= post_button(url('invoices/create.php'), ['job_id' => $id], t('Generate Invoice', 'Generate Invoice'), 'btn btn-primary'); }
 
 ui_header($j['job_number'], 'jobs', ['styles' => ['job-cards']]);
-page_header($j['job_number'], $j['customer_name'] . ' · ' . $j['plate_number'] . ' · ' . ($j['claim_ticket_number'] ? 'Ticket: ' . $j['claim_ticket_number'] : ''), $actions);
+page_header($j['job_number'], $j['customer_name'] . ' · ' . $j['plate_number'] . (($canViewClaimTicket && $j['claim_ticket_number']) ? ' · Ticket: ' . $j['claim_ticket_number'] : ''), $actions);
 ?>
 
 <!-- ==================== OPERATIONAL WORKFLOW PROGRESS BAR ==================== -->
@@ -61,7 +62,7 @@ if ($j['status'] === 'Delivered') { $currentStageIdx = 6; }
       <?= e(t('Workshop Workflow Lifecycle', 'Workshop Workflow Lifecycle')) ?> &bull; <span class="jv-wf-stage-name"><?= e(t($stages[$stage] ?? ucfirst($stage), $stages[$stage] ?? ucfirst($stage))) ?></span>
     </h3>
     <div>
-      <?php if (!empty($j['claim_ticket_number'])): ?>
+      <?php if ($canViewClaimTicket && !empty($j['claim_ticket_number'])): ?>
         <span class="badge jv-ticket-badge">
           🎫 <?= e(t('Claim Ticket', 'Ticket')) ?>: <?= e($j['claim_ticket_number']) ?>
         </span>
@@ -111,7 +112,7 @@ if ($j['status'] === 'Delivered') { $currentStageIdx = 6; }
   </div>
 <?php endif; ?>
 
-<?php if ($stage === 'pending_finance' && (can('jobs.finance_clear') || can('invoices.view') || $user['role_name'] === 'accountant' || $user['role_name'] === 'administrator')): ?>
+<?php if ($stage === 'pending_finance' && can('jobs.finance_clear')): ?>
   <div class="card jv-banner jv-banner-info">
     <div class="jv-banner-row">
       <div>
@@ -143,11 +144,10 @@ if ($j['status'] === 'Delivered') { $currentStageIdx = 6; }
   </div>
 <?php endif; ?>
 
-<?php if (in_array($stage, ['finance_cleared', 'customer_notified'], true)): ?>
+<?php if (can('jobs.release') && in_array($stage, ['finance_cleared', 'customer_notified'], true)): ?>
   <div class="card jv-banner jv-banner-release">
     <div class="card-head">
       <h3>🔑 Steps 10 &amp; 11: Customer Arrival &bull; Claim Ticket Verification</h3>
-      <span class="badge jv-ticket-badge"><?= e(t('Claim Ticket', 'Claim Ticket')) ?>: <?= e($j['claim_ticket_number']) ?></span>
     </div>
     <div class="jv-section-pad">
       <?php 
@@ -173,7 +173,7 @@ if ($j['status'] === 'Delivered') { $currentStageIdx = 6; }
         <input type="hidden" name="do" value="release_vehicle">
         <input type="hidden" name="id" value="<?= $id ?>">
         <label for="claim_ticket_input" class="jv-release-label"><?= e(t('Customer Claim Ticket #:', 'Customer Claim Ticket #:')) ?></label>
-        <input type="text" id="claim_ticket_input" name="claim_ticket" class="input jv-release-input" placeholder="e.g. TKT-20261124-0001" value="<?= e($j['claim_ticket_number']) ?>" required>
+        <input type="text" id="claim_ticket_input" name="claim_ticket" class="input jv-release-input" placeholder="e.g. TKT-..." value="" autocomplete="off" required>
         <button class="btn btn-success" type="submit" <?= !$isFinPaid ? 'title="' . e(t('Payment required before release', 'Payment required before release')) . '"' : '' ?>>
           <?= e(t('🔑 Verify Ticket & Release Vehicle', '🔑 Verify Ticket & Release Vehicle')) ?>
         </button>
@@ -392,9 +392,12 @@ if ($j['status'] === 'Delivered') { $currentStageIdx = 6; }
         <thead>
           <tr>
             <th><?= e(t('Part', 'Part')) ?></th>
+          <?php $showPartPrices = can_any('invoices.view', 'inventory.manage', 'inventory.issue', 'reports.financial'); ?>
             <th class="num"><?= e(t('Qty', 'Qty')) ?></th>
+            <?php if ($showPartPrices): ?>
             <th class="num"><?= e(t('Unit Price', 'Unit Price')) ?></th>
             <th class="num"><?= e(t('Line Total', 'Line Total')) ?></th>
+            <?php endif; ?>
             <th><?= e(t('Issued Time', 'Issued Time')) ?></th>
             <?php if (can('inventory.issue') && $isOpen): ?><th></th><?php endif; ?>
           </tr>
@@ -407,8 +410,10 @@ if ($j['status'] === 'Delivered') { $currentStageIdx = 6; }
                 <?= $p['returned'] ? badge(t('Returned', 'Returned'), 'badge-cancelled') : '' ?>
               </td>
               <td class="num"><?= (int) $p['quantity'] ?></td>
+              <?php if ($showPartPrices): ?>
               <td class="num font-mono"><?= money($p['unit_price'], false) ?></td>
               <td class="num font-mono"><strong><?= money(from_cents(to_cents($p['unit_price']) * (int) $p['quantity']), false) ?></strong></td>
+              <?php endif; ?>
               <td class="small"><?= fmt_datetime($p['issued_at']) ?><br><span class="muted"><?= e($p['issued_by_name'] ?: '') ?></span></td>
               <?php if (can('inventory.issue') && $isOpen): ?>
                 <td class="nowrap">
@@ -420,7 +425,7 @@ if ($j['status'] === 'Delivered') { $currentStageIdx = 6; }
             </tr>
           <?php endforeach; ?>
           <?php if (!$parts): ?>
-            <tr><td colspan="<?= (can('inventory.issue') && $isOpen) ? 6 : 5 ?>" class="empty"><?= e(t('No spare parts issued to this job yet.', 'No spare parts issued to this job yet.')) ?></td></tr>
+            <tr><td colspan="<?= ($showPartPrices ? 5 : 3) + ((can('inventory.issue') && $isOpen) ? 1 : 0) ?>" class="empty"><?= e(t('No spare parts issued to this job yet.', 'No spare parts issued to this job yet.')) ?></td></tr>
           <?php endif; ?>
         </tbody>
         <?php if ($parts): ?>

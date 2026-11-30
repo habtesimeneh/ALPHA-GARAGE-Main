@@ -35,6 +35,7 @@ foreach ($roles as $username => $info) {
     }
     
     $_SESSION['uid'] = $user['id'];
+    $_SESSION['sv'] = AuthService::sessionVersionFor((int) $user['id']);
     $GLOBALS['user'] = $user;
     
     // Measure response times

@@ -8,18 +8,21 @@ declare(strict_types=1);
  */
 
 define('TEST_RUNNING', true);
-putenv('GMS_TEST_MODE=1');
-putenv('GMS_ALLOW_DESTRUCTIVE_TESTS=1');
-putenv('GMS_DB_NAME=garage_management_system_test');
-putenv('GMS_STORAGE_PATH=' . dirname(__DIR__) . '/storage/testing');
-putenv('GMS_DB_USER=root');
-putenv('GMS_DB_PASS=root');
+require_once __DIR__ . '/_guard.php';
+$testCustomerPass = (string) getenv('TEST_CUSTOMER_PASS');
+$ADMIN_PASS = (string) getenv('TEST_ADMIN_PASS');
+$DEMO_PASS = (string) getenv('TEST_DEMO_PASS');
+if ($testCustomerPass === '' || $ADMIN_PASS === '' || $DEMO_PASS === '') {
+    fwrite(STDERR, "TEST_CUSTOMER_PASS, TEST_ADMIN_PASS and TEST_DEMO_PASS must be set.\n");
+    exit(2);
+}
 
 require_once __DIR__ . '/../app/bootstrap.php';
 
 $phpBinary = PHP_BINARY;
-$phpIni = 'C:\\MAMP\\conf\\php8.2.14\\php.ini';
-$extDir = 'C:\\MAMP\\bin\\php\\php8.2.14\\ext';
+$phpVersionDir = basename(dirname(PHP_BINARY));
+$phpIni = dirname(PHP_BINARY, 4) . DIRECTORY_SEPARATOR . 'conf' . DIRECTORY_SEPARATOR . $phpVersionDir . DIRECTORY_SEPARATOR . 'php.ini';
+$extDir = dirname(PHP_BINARY) . DIRECTORY_SEPARATOR . 'ext';
 
 $testCount = 0;
 $passedCount = 0;
@@ -161,8 +164,8 @@ if ($apacheCheck && (str_contains($apacheCheck[0], '200') || str_contains($apach
         'GMS_ALLOW_DESTRUCTIVE_TESTS' => '1',
         'GMS_DB_NAME' => 'garage_management_system_test',
         'GMS_STORAGE_PATH' => APP_ROOT . '/storage/testing',
-        'GMS_DB_USER' => 'root',
-        'GMS_DB_PASS' => 'root',
+        'GMS_DB_USER' => getenv('GMS_DB_USER'),
+        'GMS_DB_PASS' => getenv('GMS_DB_PASS'),
     ]);
 
     $serverCmd = escapeshellarg($phpBinary) . ' -d extension_dir=' . escapeshellarg($extDir) . ' -d extension=pdo_mysql -d extension=openssl -d extension=mbstring -c ' . escapeshellarg($phpIni) . ' -S 127.0.0.1:' . $serverPort . ' -t ' . escapeshellarg(APP_ROOT . '/public');
@@ -330,7 +333,7 @@ function curl_auth_login(string $username, string $password): string {
 }
 
 // 1. Staff Admin Dashboard in Amharic
-$adminJar = curl_auth_login('admin', 'Admin#TestPass2026');
+$adminJar = curl_auth_login('admin', $ADMIN_PASS);
 $adminAm = http_test_request('GET', 'dashboard.php?lang=am', [], $adminJar);
 assert_test("Administrator dashboard?lang=am loads HTTP 200", $adminAm['code'] === 200, "Code: " . $adminAm['code']);
 assert_test("Admin dashboard renders '<html lang=\"am\">'", str_contains($adminAm['body'], '<html lang="am">'));
@@ -352,7 +355,7 @@ assert_test("Customers subpage translates 'ደንበኞች'", str_contains($cust
 @unlink($adminJar);
 
 // 2. Receptionist Dashboard in Amharic
-$recJar = curl_auth_login('reception', 'Demo#TestPass2026');
+$recJar = curl_auth_login('reception', $DEMO_PASS);
 $recAm = http_test_request('GET', 'dashboard.php?lang=am', [], $recJar);
 assert_test("Receptionist dashboard?lang=am loads HTTP 200", $recAm['code'] === 200, "Code: " . $recAm['code']);
 assert_test("Receptionist dashboard renders '<html lang=\"am\">'", str_contains($recAm['body'], '<html lang="am">'));
@@ -362,7 +365,7 @@ assert_test("Receptionist dashboard translates '+ አዲስ ተሽከርካሪ'"
 @unlink($recJar);
 
 // 3. Mechanic Dashboard in Amharic
-$mechJar = curl_auth_login('mechanic1', 'Demo#TestPass2026');
+$mechJar = curl_auth_login('mechanic1', $DEMO_PASS);
 $mechAm = http_test_request('GET', 'dashboard.php?lang=am', [], $mechJar);
 assert_test("Mechanic dashboard?lang=am loads HTTP 200", $mechAm['code'] === 200, "Code: " . $mechAm['code']);
 assert_test("Mechanic dashboard renders '<html lang=\"am\">'", str_contains($mechAm['body'], '<html lang="am">'));
@@ -370,7 +373,7 @@ assert_test("Mechanic dashboard translates 'የእኔ የሥራ ካርዶች' or
 @unlink($mechJar);
 
 // 4. Inventory Manager Dashboard in Amharic
-$stockJar = curl_auth_login('stock', 'Demo#TestPass2026');
+$stockJar = curl_auth_login('stock', $DEMO_PASS);
 $stockAm = http_test_request('GET', 'dashboard.php?lang=am', [], $stockJar);
 assert_test("Inventory Manager dashboard?lang=am loads HTTP 200", $stockAm['code'] === 200, "Code: " . $stockAm['code']);
 assert_test("Inventory Manager dashboard renders '<html lang=\"am\">'", str_contains($stockAm['body'], '<html lang="am">'));
@@ -378,7 +381,7 @@ assert_test("Inventory Manager dashboard translates '+ አዲስ መለዋወጫ
 @unlink($stockJar);
 
 // 5. Accountant Dashboard in Amharic
-$acctJar = curl_auth_login('accounts', 'Demo#TestPass2026');
+$acctJar = curl_auth_login('accounts', $DEMO_PASS);
 $acctAm = http_test_request('GET', 'dashboard.php?lang=am', [], $acctJar);
 assert_test("Accountant dashboard?lang=am loads HTTP 200", $acctAm['code'] === 200, "Code: " . $acctAm['code']);
 assert_test("Accountant dashboard renders '<html lang=\"am\">'", str_contains($acctAm['body'], '<html lang="am">'));
@@ -387,7 +390,7 @@ assert_test("Accountant dashboard translates '+ ወጪ መዝግብ'", str_conta
 @unlink($acctJar);
 
 // 6. Customer VIP Portal in Amharic & English + Subpages
-$custJar = curl_auth_login('test_cust_alice', 'Customer#Pass1');
+$custJar = curl_auth_login('test_cust_alice', $testCustomerPass);
 
 // Customer Portal English mode
 $custEn = http_test_request('GET', 'customer.php?lang=en', [], $custJar);
@@ -448,7 +451,7 @@ assert_test("Profile page translates 'የይለፍ ቃል ቀይር'", str_conta
 // -------------------------------------------------------------------------
 echo "\n--- Section 5: Admin & Staff Subpages Bilingual Verification ---\n";
 
-$adminJar = curl_auth_login('admin', 'Admin#TestPass2026');
+$adminJar = curl_auth_login('admin', $ADMIN_PASS);
 
 // Services index
 $srvAm = http_test_request('GET', 'services/index.php?lang=am', [], $adminJar);

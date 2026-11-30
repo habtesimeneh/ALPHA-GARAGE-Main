@@ -11,15 +11,8 @@ declare(strict_types=1);
  * invoice maths, multiple payments, audit logging, hash-chain tamper detection and append-only triggers.
  * It writes test records and deletes login-attempt rows: do not use a production or non-test database.
  */
+require __DIR__ . '/_guard.php';
 require __DIR__ . '/../app/bootstrap.php';
-
-$dbConfig = require APP_ROOT . '/app/config/database.php';
-if (getenv('GMS_ALLOW_DESTRUCTIVE_TESTS') !== '1'
-    || !str_ends_with($dbConfig['name'], '_test')
-    || !in_array($dbConfig['host'], ['localhost', '127.0.0.1', '::1'], true)) {
-    fwrite(STDERR, "Refusing destructive tests: use a local database ending in _test and set GMS_ALLOW_DESTRUCTIVE_TESTS=1.\n");
-    exit(2);
-}
 
 $BASE = rtrim(getenv('BASE') ?: 'http://127.0.0.1:8080/', '/') . '/';
 $ADMIN_PASS = getenv('ADMIN_PASS') ?: '';
@@ -82,8 +75,8 @@ check('Failed logins are audited', auditCount('login_failed', 'failure') >= 2);
 $jar0 = tempnam(sys_get_temp_dir(), 'gms'); $pg = http('GET', 'login.php', [], $jar0); $sid0 = file_get_contents($jar0);
 [$adminJar, $r] = login('admin', $ADMIN_PASS);
 check('Correct login redirects to dashboard', $r['code'] === 302 && str_contains($r['loc'], 'dashboard.php'));
-check('Session cookie is HttpOnly + SameSite', (bool) preg_match('/Set-Cookie: GMSSESSID=.*HttpOnly/i', $r['head']) && (bool) preg_match('/SameSite=Lax/i', $r['head']));
-preg_match('/GMSSESSID\s+(\w+)/', file_get_contents($adminJar), $m1); preg_match('/GMSSESSID\s+(\w+)/', $sid0, $m0);
+check('Session cookie is HttpOnly + SameSite', (bool) preg_match('/Set-Cookie: ' . preg_quote(session_name(), '/') . '=.*HttpOnly/i', $r['head']) && (bool) preg_match('/SameSite=Lax/i', $r['head']));
+preg_match('/' . preg_quote(session_name(), '/') . '\s+(\w+)/', file_get_contents($adminJar), $m1); preg_match('/' . preg_quote(session_name(), '/') . '\s+(\w+)/', $sid0, $m0);
 check('Session ID is regenerated after login', !empty($m1[1]) && ($m0[1] ?? '') !== $m1[1]);
 check('Successful login is audited', auditCount('login_success') >= 1);
 $d = http('GET', 'dashboard.php', [], $adminJar);
@@ -207,6 +200,7 @@ check('Customer creation is audited with new values', auditCount('customer_creat
 section('7. Inventory, job workflow, invoices and payments (service layer)');
 $adminId = (int) Database::value("SELECT id FROM users WHERE username = 'admin'");
 $_SESSION['uid'] = $adminId;
+$_SESSION['sv'] = AuthService::sessionVersionFor($adminId);
 $suffix = substr(bin2hex(random_bytes(3)), 0, 6);
 $cid = Database::insert('INSERT INTO customers (full_name, phone) VALUES (?,?)', ['Test Customer ' . $suffix, '+251911000999']);
 $vid = Database::insert('INSERT INTO vehicles (customer_id, plate_number, make, model) VALUES (?,?,?,?)', [$cid, 'TST-' . $suffix, 'Toyota', 'Yaris']);
@@ -400,7 +394,7 @@ $recNotif = NotificationService::create($recUid, null, 'Private reception alert'
 $roleNotif = NotificationService::create(null, 'receptionist', 'Reception role alert', 'Role broadcast.');
 $globalNotif = NotificationService::create(null, null, 'Global alert', 'Everyone sees this.');
 
-$_SESSION['uid'] = $recUid; current_user(true);
+$_SESSION['uid'] = $recUid; $_SESSION['sv'] = AuthService::sessionVersionFor($recUid); current_user(true);
 NotificationService::markRead($adminNotif);
 check('Service-layer markRead refuses a notification owned by another user',
     (int) Database::value('SELECT is_read FROM notifications WHERE id = ?', [$adminNotif]) === 0);

@@ -18,6 +18,8 @@ if (PHP_SAPI !== 'cli') {
     exit(1);
 }
 
+require_once __DIR__ . '/_guard.php';
+
 define('APP_ROOT', str_replace('\\', '/', dirname(__DIR__)));
 $phpBinary = 'C:\\MAMP\\bin\\php\\php8.3.1\\php.exe';
 $phpIni = 'C:\\MAMP\\conf\\php8.3.1\\php.ini';
@@ -192,7 +194,12 @@ echo "SUCCESS: Session isolated to $sessName at $actualPath\n";
 exit(0);
 PHP;
 
-$res4 = run_isolated_snippet($snippet4);
+$res4 = run_isolated_snippet($snippet4, [
+    'GMS_DB_NAME' => getenv('GMS_DB_NAME'),
+    'GMS_DB_HOST' => getenv('GMS_DB_HOST'),
+    'GMS_DB_USER' => getenv('GMS_DB_USER'),
+    'GMS_DB_PASS' => getenv('GMS_DB_PASS'),
+]);
 $blocked4 = ($res4['code'] === 0) && str_contains($res4['stdout'], 'SUCCESS: Session isolated to GMSSESSID_TEST');
 
 report_assertion(
@@ -209,13 +216,17 @@ report_assertion(
 $res5 = run_isolated_snippet(
     'require APP_ROOT . "/tests/run_tests.php";',
     [
+        'GMS_TEST_MODE' => '1',
         'GMS_ALLOW_DESTRUCTIVE_TESTS' => '0',
-        'GMS_DB_NAME' => 'garage_management_system_test',
+        'GMS_DB_NAME' => getenv('GMS_DB_NAME'),
+        'GMS_DB_HOST' => getenv('GMS_DB_HOST'),
+        'GMS_DB_USER' => getenv('GMS_DB_USER'),
+        'GMS_DB_PASS' => getenv('GMS_DB_PASS'),
         'GMS_STORAGE_PATH' => APP_ROOT . '/storage/testing',
     ]
 );
 $blocked5 = ($res5['code'] === 2)
-    && str_contains($res5['stderr'], 'Refusing destructive tests: use a local database ending in _test and set GMS_ALLOW_DESTRUCTIVE_TESTS=1');
+    && str_contains($res5['stderr'], 'TEST GUARD: GMS_ALLOW_DESTRUCTIVE_TESTS=1 is required.');
 
 report_assertion(
     5,
@@ -231,9 +242,6 @@ report_assertion(
 $snippet6 = <<<'PHP'
 putenv('GMS_TEST_MODE=1');
 putenv('GMS_ALLOW_DESTRUCTIVE_TESTS=1');
-putenv('GMS_DB_NAME=garage_management_system_test');
-putenv('GMS_DB_USER=root');
-putenv('GMS_DB_PASS=root');
 putenv('GMS_STORAGE_PATH=' . APP_ROOT . '/storage/testing');
 
 require_once APP_ROOT . '/app/models/Database.php';
@@ -251,7 +259,12 @@ echo "SUCCESS: Database identity verified as '$active'\n";
 exit(0);
 PHP;
 
-$res6 = run_isolated_snippet($snippet6);
+$res6 = run_isolated_snippet($snippet6, [
+    'GMS_DB_NAME' => getenv('GMS_DB_NAME'),
+    'GMS_DB_HOST' => getenv('GMS_DB_HOST'),
+    'GMS_DB_USER' => getenv('GMS_DB_USER'),
+    'GMS_DB_PASS' => getenv('GMS_DB_PASS'),
+]);
 $blocked6 = ($res6['code'] === 0) && str_contains($res6['stdout'], "SUCCESS: Database identity verified as 'garage_management_system_test'");
 
 report_assertion(

@@ -19,6 +19,41 @@ final class SmsService
     private const SPOOL_DIR = APP_ROOT . '/storage/sms';
     private const SPOOL_FILE = APP_ROOT . '/storage/sms/sms_spool.log';
 
+    /** Execute an SMS notification callback safely after DB commit; failures are logged, never thrown. */
+    public static function sendSafe(callable $fn): void
+    {
+        try {
+            $fn();
+        } catch (Throwable $e) {
+            app_log('Post-commit SMS notification failed: ' . $e->getMessage());
+        }
+    }
+
+    /** Notify customer when quotation is ready for review. */
+    public static function notifyQuotationReady(array $job, array $quotation): void
+    {
+        $customerPhone = $job['customer_phone'] ?? '';
+        $customerName = $job['customer_name'] ?? 'Valued Customer';
+        $jobNum = $job['job_number'] ?? ('#' . ($job['id'] ?? ''));
+        $qNum = $quotation['quotation_number'] ?? '';
+        $total = money((string) ($quotation['grand_total'] ?? '0.00'));
+        $msg = "ALPHA GARAGE: Dear {$customerName}, quotation {$qNum} for Job {$jobNum} is ready (Total: {$total}). Please review and approve it in your customer portal.";
+        if ($customerPhone) {
+            self::send($customerPhone, $msg, 'quotation_ready', $customerName, 'customer', 'quotations', (int) ($quotation['id'] ?? 0));
+        }
+    }
+
+    /** Notify staff when customer approves or rejects a quotation. */
+    public static function notifyQuotationDecision(array $job, string $decision): void
+    {
+        $jobNum = $job['job_number'] ?? ('#' . ($job['id'] ?? ''));
+        $msg = "ALPHA GARAGE: Customer {$decision} quotation for Job {$jobNum} ({$job['plate_number']}).";
+        $recPhone = self::getRolePhone('receptionist');
+        if ($recPhone) {
+            self::send($recPhone, $msg, 'quotation_' . $decision, 'Reception Desk', 'receptionist', 'job_cards', (int) ($job['id'] ?? 0));
+        }
+    }
+
     /**
      * Dispatch an SMS message to a recipient.
      */
@@ -369,10 +404,12 @@ final class SmsService
      */
     private static function spool(string $phone, string $msg, string $event, ?string $name, ?string $role): void
     {
-        if (!is_dir(self::SPOOL_DIR)) {
-            @mkdir(self::SPOOL_DIR, 0700, true);
+        $spoolDir = storage_path('sms');
+        $spoolFile = storage_path('sms/sms_spool.log');
+        if (!is_dir($spoolDir)) {
+            @mkdir($spoolDir, 0700, true);
         }
-        @chmod(self::SPOOL_DIR, 0700);
+        @chmod($spoolDir, 0700);
         $line = sprintf(
             "[%s] EVENT=%s | TO=%s (%s / %s) | MSG=\"%s\"\n",
             date('Y-m-d H:i:s'),
@@ -382,8 +419,8 @@ final class SmsService
             $role ?: 'N/A',
             addcslashes($msg, "\r\n\"")
         );
-        @file_put_contents(self::SPOOL_FILE, $line, FILE_APPEND | LOCK_EX);
-        @chmod(self::SPOOL_FILE, 0600);
+        @file_put_contents($spoolFile, $line, FILE_APPEND | LOCK_EX);
+        @chmod($spoolFile, 0600);
     }
 
     /**

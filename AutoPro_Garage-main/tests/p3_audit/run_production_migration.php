@@ -4,7 +4,18 @@ declare(strict_types=1);
 /**
  * ALPHA GARAGE — PRIORITY 3 PRODUCTION MIGRATION RUNNER
  * Target: garage_management_system (Production Database)
+ *
+ * This tool mutates production data. It refuses to run unless an operator has
+ * set GMS_APPROVED_PRODUCTION_MIGRATION=1 after written approval.
  */
+
+if (PHP_SAPI !== 'cli') {
+    exit(1);
+}
+if (getenv('GMS_APPROVED_PRODUCTION_MIGRATION') !== '1') {
+    fwrite(STDERR, "Refusing to run: production migration requires explicit approval and GMS_APPROVED_PRODUCTION_MIGRATION=1.\n");
+    exit(2);
+}
 
 require_once __DIR__ . '/../../app/bootstrap.php';
 $pdo = Database::pdo();

@@ -85,33 +85,61 @@ try {
             break;
         /* Workshop Workflow Actions */
         case 'complete_work':
+            require_permission('jobs.progress');
             JobService::completeWork($id, post('note', ''));
             flash('success', 'Repair work marked completed! Reception team notified via SMS.');
             break;
         case 'send_to_finance':
+            require_permission('jobs.edit');
             JobService::sendToFinance($id, post('note', ''));
             flash('success', 'Submitted to Finance Manager for billing clearance. SMS dispatched.');
             break;
         case 'finance_clearance':
-            require_permission('jobs.finance_clear', 'invoices.view');
+            require_permission('jobs.finance_clear');
             $res = JobService::financeClearance($id, post('note', ''));
             flash('success', "Financial clearance issued: {$res['status']} (Balance: " . money((string)$res['balance']) . '). Reception notified via SMS.');
             break;
         case 'notify_customer_pickup':
+            require_permission('jobs.release_vehicle', 'jobs.edit');
             JobService::notifyCustomerPickup($id);
             flash('success', 'Vehicle ready SMS sent to customer with Claim Ticket! Customer notified for pickup.');
             break;
         case 'release_vehicle':
-            require_permission('jobs.release_vehicle', 'jobs.progress');
+            require_permission('jobs.release_vehicle');
             $ticket = post('claim_ticket');
             if (!$ticket) { throw new DomainException('Please enter the customer presented Claim Ticket #.'); }
             JobService::releaseVehicle($id, $ticket);
             flash('success', 'Claim Ticket verified and vehicle released to customer! Manager notified via SMS for delivery sign-off.');
             break;
         case 'manager_deliver':
-            require_permission('jobs.manager_deliver', 'jobs.edit');
+            require_permission('jobs.manager_deliver');
             JobService::managerDeliver($id, post('note', ''));
             flash('success', 'Final delivery sign-off complete! Vehicle marked Delivered and thank-you SMS sent to customer.');
+            break;
+        case 'prepare_quotation':
+            require_permission('jobs.progress', 'jobs.edit');
+            QuotationService::createOrUpdateForJob(
+                $id,
+                post('discount_requested', '0.00'),
+                post('discount_reason', ''),
+                post('note', '')
+            );
+            flash('success', 'Quotation prepared and submitted.');
+            break;
+        case 'approve_quotation_discount':
+            require_permission('quotations.approve_discount');
+            QuotationService::approveDiscount(post_int('quotation_id'), post('approved_discount', '0.00'), post('note', ''));
+            flash('success', 'Quotation discount approved.');
+            break;
+        case 'reject_quotation_discount':
+            require_permission('quotations.approve_discount');
+            QuotationService::rejectDiscount(post_int('quotation_id'), post('note', ''));
+            flash('success', 'Quotation discount rejected.');
+            break;
+        case 'phone_confirm_quotation':
+            require_permission('appointments.manage', 'jobs.edit');
+            QuotationService::recordPhoneConfirmation(post_int('quotation_id'), post('decision', ''), post('evidence', ''));
+            flash('success', 'Customer phone confirmation recorded.');
             break;
         default:
             abort(400, 'Unknown action.');
