@@ -1,0 +1,8 @@
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # Single canonical entry point: route root and legacy /public/ directly to AutoPro_Garage-main/public/
+  RewriteRule ^$ %{REQUEST_URI}AutoPro_Garage-main/public/ [R=302,L]
+  RewriteRule ^public/?$ /ALPHA-GARAGE%20-%20Copy/AutoPro_Garage-main/public/ [R=302,NE,L]
+</IfModule>

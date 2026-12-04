@@ -14,6 +14,8 @@ $filters = [
 
 $appointments = AppointmentService::all($filters);
 $canManage = can('appointments.manage');
+$canManagerApprove = can('appointments.manager_approve');
+$showActions = $canManage || $canManagerApprove;
 
 ui_header('Appointments & Scheduling', 'appointments');
 page_header(
@@ -63,12 +65,12 @@ page_header(
         <th><?= e(t('Status', 'Status')) ?></th>
         <th><?= e(t('Workflow Stage', 'Workflow Stage')) ?></th>
         <th><?= e(t('Converted Job', 'Converted Job')) ?></th>
-        <?php if ($canManage): ?><th><?= e(t('Actions', 'Actions')) ?></th><?php endif; ?>
+        <?php if ($showActions): ?><th><?= e(t('Actions', 'Actions')) ?></th><?php endif; ?>
       </tr>
     </thead>
     <tbody>
       <?php if (empty($appointments)): ?>
-        <tr><td colspan="<?= $canManage ? 9 : 8 ?>" class="empty"><?= e(t('No appointments matching the selected criteria.', 'No appointments matching the selected criteria.')) ?></td></tr>
+        <tr><td colspan="<?= $showActions ? 9 : 8 ?>" class="empty"><?= e(t('No appointments matching the selected criteria.', 'No appointments matching the selected criteria.')) ?></td></tr>
       <?php else: foreach ($appointments as $a): ?>
         <tr>
           <td><code><?= e($a['appointment_number']) ?></code></td>
@@ -77,11 +79,11 @@ page_header(
             <small class="muted"><?= e(date('H:i', strtotime($a['appointment_time']))) ?></small>
           </td>
           <td>
-            <strong><a href="<?= e(url('customers/view.php?id=' . $a['customer_id'])) ?>"><?= e($a['customer_name']) ?></a></strong><br>
+            <strong><?php if (can('customers.view')): ?><a href="<?= e(url('customers/view.php?id=' . $a['customer_id'])) ?>"><?= e($a['customer_name']) ?></a><?php else: ?><?= e($a['customer_name']) ?><?php endif; ?></strong><br>
             <small class="muted"><?= e($a['customer_phone']) ?></small>
           </td>
           <td>
-            <strong><a href="<?= e(url('vehicles/view.php?id=' . $a['vehicle_id'])) ?>"><?= e($a['plate_number']) ?></a></strong><br>
+            <strong><?php if (can('vehicles.view')): ?><a href="<?= e(url('vehicles/view.php?id=' . $a['vehicle_id'])) ?>"><?= e($a['plate_number']) ?></a><?php else: ?><?= e($a['plate_number']) ?><?php endif; ?></strong><br>
             <small class="muted"><?= e($a['make'] . ' ' . $a['model']) ?></small>
           </td>
           <td>
@@ -110,22 +112,22 @@ page_header(
               <span class="muted small"><?= e(t('Not converted', 'Not converted')) ?></span>
             <?php endif; ?>
           </td>
-          <?php if ($canManage): ?>
+          <?php if ($showActions): ?>
             <td>
               <?php $stage = $a['workflow_stage'] ?? 'pending_reception'; ?>
               <?php if (!$a['converted_job_id'] && $a['status'] !== 'cancelled'): ?>
-                <?php if ($stage === 'pending_reception'): ?>
+                <?php if ($stage === 'pending_reception' && $canManage): ?>
                   <?= post_button(url('appointments/action.php'), ['id' => $a['id'], 'action' => 'send_to_manager'], t('📤 Send to Manager', '📤 Send to Manager'), 'btn btn-warning btn-sm', t('Forward booking to Manager for approval?', 'Forward booking to Manager for approval?')) ?>
-                <?php elseif ($stage === 'pending_manager' && (can('appointments.manager_approve') || current_user()['role_name'] === 'administrator')): ?>
+                <?php elseif ($stage === 'pending_manager' && ($canManagerApprove || current_user()['role_name'] === 'administrator')): ?>
                   <?= post_button(url('appointments/action.php'), ['id' => $a['id'], 'action' => 'manager_approve'], t('✓ Approve Request', '✓ Approve Request'), 'btn btn-success btn-sm', t('Approve this service booking?', 'Approve this service booking?')) ?>
-                <?php elseif ($stage === 'manager_approved' || $a['status'] === 'confirmed'): ?>
+                <?php elseif (($stage === 'manager_approved' || $a['status'] === 'confirmed') && can('jobs.create')): ?>
                   <?= post_button(url('appointments/action.php'), ['id' => $a['id'], 'action' => 'convert'], t('⚡ Check-in & Job Card', '⚡ Check-in & Job Card'), 'btn btn-primary btn-sm', t('Check in vehicle, generate Claim Ticket, and create Job Card now?', 'Check in vehicle, generate Claim Ticket, and create Job Card now?')) ?>
                 <?php endif; ?>
               <?php endif; ?>
-              <?php if ($a['status'] === 'scheduled' && $stage !== 'pending_manager' && $stage !== 'manager_approved'): ?>
+              <?php if ($canManage && $a['status'] === 'scheduled' && $stage !== 'pending_manager' && $stage !== 'manager_approved'): ?>
                 <?= post_button(url('appointments/action.php'), ['id' => $a['id'], 'action' => 'confirm'], t('Confirm', 'Confirm'), 'btn btn-ghost btn-sm') ?>
               <?php endif; ?>
-              <?php if ($a['status'] !== 'cancelled' && $a['status'] !== 'completed' && !$a['converted_job_id']): ?>
+              <?php if ($canManage && $a['status'] !== 'cancelled' && $a['status'] !== 'completed' && !$a['converted_job_id']): ?>
                 <?= post_button(url('appointments/action.php'), ['id' => $a['id'], 'action' => 'cancel'], t('Cancel', 'Cancel'), 'btn btn-ghost btn-sm', t('Cancel this appointment?', 'Cancel this appointment?')) ?>
               <?php endif; ?>
             </td>

@@ -44,15 +44,18 @@ if (is_post()) {
         redirect('expenses/');
     }
     require_permission('expenses.manage');
+    $rawCategory = trim(post('category'));
+    $customCategory = trim(post('category_custom', ''));
+    $resolvedCategory = ($rawCategory === 'other' && $customCategory !== '') ? $customCategory : $rawCategory;
     $values = [
-        'category' => post('category'),
+        'category' => $resolvedCategory,
         'description' => post('description'),
         'amount' => post('amount'),
         'expense_date' => post('expense_date'),
         'reference' => post('reference'),
     ];
     $errors = validate($values, [
-        'category' => 'required|in:' . implode(',', array_keys($categories)),
+        'category' => 'required|max:40',
         'description' => 'required|min:3|max:255',
         'amount' => 'required|numeric|min_val:0.01|max_val:9999999999.99',
         'expense_date' => 'required|date',
@@ -133,7 +136,14 @@ page_header('Operating expenses', 'Append-only expense records for the cash-basi
         foreach ($categories as $key => $label) {
             $categoryOptions[$key] = $label;
         }
-        form_select('category', 'Category', $categoryOptions, $values['category'], $errors, ['required' => true]);
+        $catIsPreset = isset($categories[$values['category']]);
+        $catSelectVal = $catIsPreset ? $values['category'] : 'other';
+        $catCustomVal = $catIsPreset ? ($values['category'] === 'other' ? trim(post('category_custom', '')) : '') : $values['category'];
+        echo '<div>';
+        form_select('category', 'Category', $categoryOptions, $catSelectVal, $errors, ['required' => true, 'data-custom-toggle' => 'f_category_custom', 'data-custom-value' => 'other']);
+        echo '<div class="custom-select-wrap" id="f_category_custom_wrap"' . ($catSelectVal === 'other' ? '' : ' hidden') . '>';
+        echo '<input class="input" id="f_category_custom" name="category_custom" type="text" maxlength="40" placeholder="' . e(t('Enter custom category…', 'Enter custom category…')) . '" value="' . e($catCustomVal) . '" aria-label="' . e(t('Custom category', 'Custom category')) . '">';
+        echo '</div></div>';
         form_input('expense_date', 'Date paid', $values['expense_date'], $errors, ['type' => 'date', 'required' => true, 'max' => $today]);
         form_input('amount', 'Amount (' . Setting::get('currency') . ')', $values['amount'], $errors, ['type' => 'number', 'min' => '0.01', 'max' => '9999999999.99', 'step' => '0.01', 'required' => true]);
         form_input('reference', 'Receipt / reference', $values['reference'], $errors, ['maxlength' => 80]);
@@ -163,7 +173,7 @@ page_header('Operating expenses', 'Append-only expense records for the cash-basi
       <?php foreach ($expenses as $expense): ?>
       <tr>
         <td class="nowrap"><?= e(fmt_date($expense['expense_date'])) ?></td>
-        <td><?= e(t($categories[$expense['category']] ?? 'Other operating expense', $categories[$expense['category']] ?? 'Other operating expense')) ?></td>
+        <td><?= e(t($categories[$expense['category']] ?? $expense['category'], $categories[$expense['category']] ?? $expense['category'])) ?></td>
         <td><?= e($expense['description']) ?></td>
         <td><?= e($expense['reference'] ?: '—') ?></td>
         <td><?= e($expense['recorded_by_name'] ?: '—') ?></td>

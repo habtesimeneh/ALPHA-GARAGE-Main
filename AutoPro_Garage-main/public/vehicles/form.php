@@ -26,6 +26,14 @@ $v = $veh ?: [
 $errors = [];
 
 if (is_post()) {
+    $rawFuel = trim(post('fuel_type'));
+    $customFuel = trim(post('fuel_type_custom', ''));
+    $resolvedFuel = ($rawFuel === 'Other' && $customFuel !== '') ? $customFuel : $rawFuel;
+
+    $rawType = trim(post('vehicle_type', 'Sedan'));
+    $customType = trim(post('vehicle_type_custom', ''));
+    $resolvedType = ($rawType === 'Other' && $customType !== '') ? $customType : $rawType;
+
     $v = [
         'customer_id' => post('customer_id'),
         'plate_number' => strtoupper(preg_replace('/\s+/', ' ', post('plate_number'))),
@@ -35,8 +43,8 @@ if (is_post()) {
         'color' => post('color'),
         'vin' => strtoupper(post('vin')),
         'mileage' => post('mileage', '0'),
-        'fuel_type' => post('fuel_type'),
-        'vehicle_type' => post('vehicle_type', 'Sedan'),
+        'fuel_type' => $resolvedFuel,
+        'vehicle_type' => $resolvedType,
         'notes' => post('notes')
     ];
     $errors = validate($v, [
@@ -48,8 +56,8 @@ if (is_post()) {
         'color' => 'max:30',
         'vin' => 'vin',
         'mileage' => 'required|int|min_val:0|max_val:3000000',
-        'fuel_type' => 'required|in:' . implode(',', $fuels),
-        'vehicle_type' => 'required|in:' . implode(',', $types),
+        'fuel_type' => 'required|max:40',
+        'vehicle_type' => 'required|max:40',
         'notes' => 'max:2000'
     ]);
     if (!$errors) {
@@ -78,6 +86,14 @@ $customers = Database::all('SELECT id, full_name, phone FROM customers WHERE is_
 $custOptions = ['' => t('— Select customer —', '— Select customer —')];
 foreach ($customers as $c) { $custOptions[$c['id']] = $c['full_name'] . ' (' . $c['phone'] . ')'; }
 
+$fuelIsPreset = in_array($v['fuel_type'], $fuels, true);
+$fuelSelectVal = $fuelIsPreset ? $v['fuel_type'] : 'Other';
+$fuelCustomVal = $fuelIsPreset ? ($v['fuel_type'] === 'Other' ? trim(post('fuel_type_custom', '')) : '') : $v['fuel_type'];
+
+$typeIsPreset = in_array($v['vehicle_type'], $types, true);
+$typeSelectVal = $typeIsPreset ? $v['vehicle_type'] : 'Other';
+$typeCustomVal = $typeIsPreset ? ($v['vehicle_type'] === 'Other' ? trim(post('vehicle_type_custom', '')) : '') : $v['vehicle_type'];
+
 ui_header($veh ? 'Edit vehicle' : 'Register vehicle', 'vehicles');
 page_header($veh ? 'Edit vehicle' : 'Register vehicle', 'One customer can own multiple vehicles');
 ?>
@@ -91,8 +107,18 @@ page_header($veh ? 'Edit vehicle' : 'Register vehicle', 'One customer can own mu
     <?php form_input('year', 'Year', $v['year'], $errors, ['type' => 'number', 'min' => 1950, 'max' => (int) date('Y') + 1]); ?>
     <?php form_input('color', 'Color', $v['color'], $errors, ['maxlength' => 30]); ?>
     <?php form_input('mileage', 'Mileage (km)', $v['mileage'], $errors, ['type' => 'number', 'min' => 0, 'max' => 3000000, 'required' => true]); ?>
-    <?php form_select('fuel_type', 'Fuel type', array_combine($fuels, $fuels), $v['fuel_type'], $errors, ['required' => true]); ?>
-    <?php form_select('vehicle_type', 'Vehicle type', array_combine($types, $types), $v['vehicle_type'], $errors, ['required' => true]); ?>
+    <div>
+      <?php form_select('fuel_type', 'Fuel type', array_combine($fuels, $fuels), $fuelSelectVal, $errors, ['required' => true, 'data-custom-toggle' => 'f_fuel_type_custom']); ?>
+      <div class="custom-select-wrap" id="f_fuel_type_custom_wrap"<?= $fuelSelectVal === 'Other' ? '' : ' hidden' ?>>
+        <input class="input" id="f_fuel_type_custom" name="fuel_type_custom" type="text" maxlength="40" placeholder="<?= e(t('Enter custom fuel type…', 'Enter custom fuel type…')) ?>" value="<?= e($fuelCustomVal) ?>" aria-label="<?= e(t('Custom fuel type', 'Custom fuel type')) ?>">
+      </div>
+    </div>
+    <div>
+      <?php form_select('vehicle_type', 'Vehicle type', array_combine($types, $types), $typeSelectVal, $errors, ['required' => true, 'data-custom-toggle' => 'f_vehicle_type_custom']); ?>
+      <div class="custom-select-wrap" id="f_vehicle_type_custom_wrap"<?= $typeSelectVal === 'Other' ? '' : ' hidden' ?>>
+        <input class="input" id="f_vehicle_type_custom" name="vehicle_type_custom" type="text" maxlength="40" placeholder="<?= e(t('Enter custom vehicle type…', 'Enter custom vehicle type…')) ?>" value="<?= e($typeCustomVal) ?>" aria-label="<?= e(t('Custom vehicle type', 'Custom vehicle type')) ?>">
+      </div>
+    </div>
     <div class="full"><?php form_textarea('notes', 'Vehicle notes / special instructions', $v['notes'] ?? '', $errors, ['rows' => 3, 'placeholder' => 'Any vehicle modifications, past damage, or handling notes...']); ?></div>
   </div>
   <div class="form-actions"><button class="btn btn-primary" type="submit"><?= e(t('Save vehicle', 'Save vehicle')) ?></button><a class="btn btn-ghost" href="<?= e(url($veh ? 'vehicles/view.php?id=' . $id : 'vehicles/')) ?>"><?= e(t('Cancel', 'Cancel')) ?></a></div>

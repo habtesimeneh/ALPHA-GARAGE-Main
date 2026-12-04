@@ -38,14 +38,22 @@
       btnPayHalf.addEventListener('click', () => { amountInput.value = btnPayHalf.dataset.balance; });
     }
 
-    const accountLine = (text, value) => {
-      boxAccount.textContent = '';
-      if (!value) { boxAccount.textContent = text; return; }
-      boxAccount.append(document.createTextNode(text + ' '));
-      const strong = document.createElement('strong');
-      strong.className = 'mono pay-account-number';
-      strong.textContent = value;
-      boxAccount.append(strong);
+    const appendAccountLine = (container, text, value, suffix = '') => {
+      const row = document.createElement('div');
+      row.append(document.createTextNode(text + ' '));
+      if (value) {
+        const strong = document.createElement('strong');
+        strong.className = 'mono pay-account-number';
+        strong.textContent = value;
+        row.append(strong);
+      }
+      if (suffix) {
+        const note = document.createElement('span');
+        note.className = 'muted small';
+        note.textContent = suffix;
+        row.append(note);
+      }
+      container.append(row);
     };
 
     function updateMethodDetails() {
@@ -54,37 +62,45 @@
       if (!opt) return;
 
       const type = opt.getAttribute('data-type');
-      const accNum = opt.getAttribute('data-account-number') || '';
-      const phone = opt.getAttribute('data-phone') || '';
-      const merchant = opt.getAttribute('data-merchant') || '';
-      const till = opt.getAttribute('data-till') || '';
-      const branch = opt.getAttribute('data-branch') || '';
-      const accName = opt.getAttribute('data-account-name') || '';
+      const accNum = (opt.getAttribute('data-account-number') || '').trim();
+      const phone = (opt.getAttribute('data-phone') || '').trim();
+      const merchant = (opt.getAttribute('data-merchant') || '').trim();
+      const till = (opt.getAttribute('data-till') || '').trim();
+      const branch = (opt.getAttribute('data-branch') || '').trim();
+      const accName = (opt.getAttribute('data-account-name') || '').trim();
       const inst = isAmharic
         ? (opt.getAttribute('data-instructions-am') || opt.getAttribute('data-instructions') || '')
         : (opt.getAttribute('data-instructions') || '');
       const reqRef = opt.getAttribute('data-requires-ref') === '1';
       const reqProof = opt.getAttribute('data-requires-proof') === '1';
 
-      if (type === 'bank' && accNum) {
-        accountLine(label('bank'), accNum);
-        if (branch) {
-          const note = document.createElement('span');
-          note.className = 'muted small';
-          note.textContent = ' (' + label('branch') + branch + ')';
-          boxAccount.append(note);
-        }
-      } else if (merchant) {
-        accountLine(label('merchant'), merchant);
-      } else if (till) {
-        accountLine(label('till'), till);
-      } else if (phone) {
-        accountLine(label('mobile'), phone);
-      } else {
+      boxAccount.textContent = '';
+      if (accNum) {
+        const suffix = branch ? (' (' + label('branch') + branch + ')') : '';
+        appendAccountLine(boxAccount, label('bank'), accNum, suffix);
+      }
+      if (merchant) {
+        appendAccountLine(boxAccount, label('merchant'), merchant);
+      }
+      if (till) {
+        appendAccountLine(boxAccount, label('till'), till);
+      }
+      if (phone && phone !== accNum) {
+        appendAccountLine(boxAccount, label('mobile'), phone);
+      }
+      if (!accNum && !merchant && !till && !phone && type === 'cash') {
+        boxAccount.textContent = label('cash');
+      } else if (!accNum && !merchant && !till && !phone) {
         boxAccount.textContent = label('cash');
       }
 
-      boxName.textContent = accName ? (label('account-holder') + accName) : '';
+      boxName.textContent = '';
+      if (accName) {
+        boxName.append(document.createTextNode(label('account-holder') + ' '));
+        const holderStrong = document.createElement('strong');
+        holderStrong.textContent = accName;
+        boxName.append(holderStrong);
+      }
       boxInstructions.textContent = inst || form.getAttribute('data-default-instructions') || '';
       setHidden(detailsBox, false);
       setHidden(proofRequired, !reqProof);

@@ -1,6 +1,12 @@
 # Defence in depth when the whole project folder sits inside MAMP/htdocs:
 # only /public is meant to be reachable; app, database, storage and tests are denied (also by their own .htaccess).
 Options -Indexes
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule ^$ %{REQUEST_URI}public/ [R=302,L]
+</IfModule>
+
 <FilesMatch "\.(sql|log|md|example|lock)$">
   Require all denied
 </FilesMatch>

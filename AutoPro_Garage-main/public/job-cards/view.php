@@ -26,7 +26,7 @@ $stockParts = ($canProgress && can('jobs.request_parts') && $isOpen) ? Database:
 $mechanics = can('jobs.assign') && $isOpen ? Database::all('SELECT id, full_name, availability FROM mechanics WHERE is_active = 1 ORDER BY full_name') : [];
 $act = url('job-cards/action.php');
 
-$canViewClaimTicket = can('jobs.release') || can('jobs.create') || can('jobs.deliver');
+$canViewClaimTicket = can('jobs.release_vehicle') || can('jobs.create');
 $actions = '<button class="btn btn-ghost no-print" type="button" data-print>' . e(t('🖨 Print Job Card', '🖨 Print Job Card')) . '</button>';
 if ($canViewClaimTicket && !empty($j['claim_ticket_number'])) {
     $actions .= '<a class="btn btn-ghost" href="' . e(url('job-cards/claim-ticket.php?id=' . $id)) . '" target="_blank">' . e(t('🎫 Claim Ticket', '🎫 Claim Ticket')) . '</a>';
@@ -84,7 +84,7 @@ if ($j['status'] === 'Delivered') { $currentStageIdx = 6; }
 </div>
 
 <!-- ==================== WORKFLOW CONTEXTUAL ACTION BANNERS ==================== -->
-<?php if ($isOpen && ($user['mechanic_id'] === $j['mechanic_id'] || can('jobs.progress'))): ?>
+<?php if ($isOpen && can('jobs.progress') && (can('jobs.view_all') || (!empty($user['mechanic_id']) && (int) $user['mechanic_id'] === (int) $j['mechanic_id']))): ?>
   <div class="card jv-banner jv-banner-success">
     <div class="jv-banner-row">
       <div>
@@ -98,7 +98,7 @@ if ($j['status'] === 'Delivered') { $currentStageIdx = 6; }
   </div>
 <?php endif; ?>
 
-<?php if ($stage === 'work_completed'): ?>
+<?php if ($stage === 'work_completed' && can('jobs.edit')): ?>
   <div class="card jv-banner jv-banner-warning">
     <div class="jv-banner-row">
       <div>
@@ -126,7 +126,7 @@ if ($j['status'] === 'Delivered') { $currentStageIdx = 6; }
   </div>
 <?php endif; ?>
 
-<?php if ($stage === 'finance_cleared'): ?>
+<?php if ($stage === 'finance_cleared' && can('jobs.release_vehicle')): ?>
   <div class="card jv-banner jv-banner-success">
     <div class="jv-banner-row">
       <div>
@@ -144,7 +144,7 @@ if ($j['status'] === 'Delivered') { $currentStageIdx = 6; }
   </div>
 <?php endif; ?>
 
-<?php if (can('jobs.release') && in_array($stage, ['finance_cleared', 'customer_notified'], true)): ?>
+<?php if (can('jobs.release_vehicle') && in_array($stage, ['finance_cleared', 'customer_notified'], true)): ?>
   <div class="card jv-banner jv-banner-release">
     <div class="card-head">
       <h3>🔑 Steps 10 &amp; 11: Customer Arrival &bull; Claim Ticket Verification</h3>
@@ -182,7 +182,7 @@ if ($j['status'] === 'Delivered') { $currentStageIdx = 6; }
   </div>
 <?php endif; ?>
 
-<?php if ($stage === 'vehicle_released'): ?>
+<?php if ($stage === 'vehicle_released' && can('jobs.manager_deliver')): ?>
   <div class="card jv-banner jv-banner-purple">
     <div class="jv-banner-row">
       <div>

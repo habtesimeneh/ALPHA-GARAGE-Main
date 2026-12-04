@@ -274,7 +274,7 @@ $customerBookings = Database::all(
       <a href="<?= e(url('contact.php')) ?>"><?= e(t('Contact', 'Contact')) ?></a>
       <a href="<?= e(url('customer.php')) ?>"><?= e(t('My Dashboard', 'My Dashboard')) ?></a>
       <a href="<?= e(url('book.php')) ?>" class="active"><?= e(t('Book Service', 'Book Service')) ?></a>
-      <a href="<?= e(url('profile.php')) ?>"><?= e(t('Account', 'Account')) ?> (<?= e($user['username']) ?>)</a>
+      <a href="<?= e(url('profile.php')) ?>" class="nav-profile-pill"><?= user_avatar_html($user) ?> <span><?= e(explode(' ', trim((string) ($user['full_name'] ?? $user['username'])))[0]) ?></span></a>
       <?= lang_switcher_html() ?>
       <button class="icon-btn theme-toggle" type="button" aria-label="Switch theme" aria-pressed="false" title="Switch theme">
         <span aria-hidden="true">◐</span>

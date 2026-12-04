@@ -55,14 +55,7 @@ try {
 
     <div class="nav-actions">
       <?= lang_switcher_html() ?>
-      <?php if (current_user() && can('dashboard.view')): ?>
-        <a href="<?= e(url('dashboard.php')) ?>" class="btn-nav-cta"><?= e(t('Dashboard', 'Dashboard')) ?></a>
-      <?php elseif (current_user()): ?>
-        <a href="<?= e(url('profile.php')) ?>" class="btn-nav-cta"><?= e(t('My Account', 'My Account')) ?></a>
-      <?php else: ?>
-        <a href="<?= e(url('login.php')) ?>" class="btn-nav-login"><?= e(t('Sign In', 'Sign In')) ?></a>
-        <a href="<?= e(url('register.php')) ?>" class="btn-nav-cta"><?= e(t('Get Started', 'Get Started')) ?></a>
-      <?php endif; ?>
+      <?= public_nav_auth_html() ?>
       <button class="nav-toggle-btn" type="button" aria-label="Open navigation menu" aria-controls="primary-navigation" aria-expanded="false"><span aria-hidden="true">&#9776;</span></button>
     </div>
   </div>

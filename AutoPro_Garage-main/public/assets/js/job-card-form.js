@@ -204,13 +204,25 @@
     return api;
   }
 
-  // Services multi-select
-  var serviceState = { items: [], selected: (selected.service_ids || []).map(String) };
+  // Services multi-select (catalog + custom write-in services)
+  var serviceState = {
+    items: Array.isArray(cfg.services) ? cfg.services : [],
+    selected: (selected.service_ids || []).map(String),
+    custom: Array.isArray(selected.custom_services) ? selected.custom_services.map(function (c) {
+      return { name: String(c.name || '').trim(), price: String(c.price || '0') };
+    }).filter(function (c) { return c.name !== ''; }) : []
+  };
   function loadServices() {
     var panel = qs('[data-combobox="service"] .combobox-panel');
     var status = qs('[data-combobox="service"] [data-combobox-status]');
     var list = qs('[data-combobox="service"] [data-combobox-list]');
     if (!panel) return;
+    if (serviceState.items.length) {
+      renderServiceList((qs('[data-combobox="service"] input') || {}).value || '');
+      renderSelectedServices();
+      updateCostSummary();
+      return;
+    }
     status.textContent = 'Loading services…'; status.hidden = false; status.className = 'combobox-status';
     fetchItems('services').then(function (j) {
       serviceState.items = j.items || [];
@@ -219,14 +231,37 @@
       updateCostSummary();
     }).catch(function () { status.textContent = 'Could not load services.'; status.hidden = false; status.className = 'combobox-status is-error'; });
   }
+  function hasExactService(name) {
+    var low = name.toLowerCase().trim();
+    var inCatalog = serviceState.items.some(function (it) { return esc(it.name).toLowerCase().trim() === low; });
+    var inCustom = serviceState.custom.some(function (c) { return esc(c.name).toLowerCase().trim() === low; });
+    return inCatalog || inCustom;
+  }
+  function addCustomService(name, price) {
+    var clean = (name || '').trim().slice(0, 150);
+    if (!clean || hasExactService(clean)) return;
+    serviceState.custom.push({ name: clean, price: String(price || '0.00') });
+    var inp = qs('[data-combobox="service"] input');
+    if (inp) inp.value = '';
+    renderSelectedServices();
+    renderServiceList('');
+    updateCostSummary();
+  }
+  function removeCustomService(idx) {
+    serviceState.custom.splice(idx, 1);
+    renderSelectedServices();
+    renderServiceList((qs('[data-combobox="service"] input') || {}).value || '');
+    updateCostSummary();
+  }
   function renderServiceList(q) {
     var list = qs('[data-combobox="service"] [data-combobox-list]');
     var status = qs('[data-combobox="service"] [data-combobox-status]');
     if (!list) return;
     list.innerHTML = '';
-    var qq = (q || '').toLowerCase().trim();
+    var rawQ = (q || '').trim();
+    var qq = rawQ.toLowerCase();
     var filtered = serviceState.items.filter(function (it) { return !qq || esc(it.label).toLowerCase().indexOf(qq) !== -1 || esc(it.category).toLowerCase().indexOf(qq) !== -1; });
-    if (!filtered.length) { status.textContent = serviceState.items.length ? 'No matching services.' : 'No active services found.'; status.hidden = false; return; }
+    if (!filtered.length && !rawQ) { status.textContent = serviceState.items.length ? 'No matching services.' : 'No active services found.'; status.hidden = false; return; }
     status.hidden = true;
     filtered.forEach(function (it) {
       var li = document.createElement('li');
@@ -237,6 +272,14 @@
       li.addEventListener('mousedown', function (ev) { ev.preventDefault(); if (!sel) addService(it); });
       list.appendChild(li);
     });
+    if (rawQ && !hasExactService(rawQ)) {
+      var cli = document.createElement('li');
+      cli.className = 'combobox-option combobox-option-custom';
+      cli.setAttribute('role', 'option');
+      cli.innerHTML = '<span>+ Add custom service: <strong>' + esc(rawQ) + '</strong></span>';
+      cli.addEventListener('mousedown', function (ev) { ev.preventDefault(); addCustomService(rawQ, '0.00'); });
+      list.appendChild(cli);
+    }
   }
   function addService(it) {
     var id = String(it.id);
@@ -258,7 +301,7 @@
     if (!wrap || !container) return;
     container.innerHTML = '';
     wrap.innerHTML = '';
-    if (!serviceState.selected.length) { wrap.innerHTML = '<span class="muted small">No services selected.</span>'; return; }
+    if (!serviceState.selected.length && !serviceState.custom.length) { wrap.innerHTML = '<span class="muted small">No services selected.</span>'; return; }
     serviceState.selected.forEach(function (id) {
       var it = serviceState.items.filter(function (s) { return String(s.id) === String(id); })[0];
       var inp = document.createElement('input'); inp.type = 'hidden'; inp.name = 'service_ids[]'; inp.value = id; container.appendChild(inp);
@@ -270,6 +313,32 @@
       chip.appendChild(btn);
       wrap.appendChild(chip);
     });
+    serviceState.custom.forEach(function (cs, idx) {
+      var nInp = document.createElement('input'); nInp.type = 'hidden'; nInp.name = 'custom_services[' + idx + '][name]'; nInp.value = cs.name; container.appendChild(nInp);
+      var pInp = document.createElement('input'); pInp.type = 'hidden'; pInp.name = 'custom_services[' + idx + '][price]'; pInp.value = cs.price; container.appendChild(pInp);
+      var chip = document.createElement('span');
+      chip.className = 'service-chip service-chip-custom';
+      var lbl = document.createElement('span');
+      lbl.textContent = cs.name + ' · ' + currency + ' ';
+      var priceBox = document.createElement('input');
+      priceBox.type = 'number';
+      priceBox.min = '0';
+      priceBox.step = '0.01';
+      priceBox.value = cs.price;
+      priceBox.className = 'service-chip-price';
+      priceBox.setAttribute('aria-label', 'Price for ' + cs.name);
+      priceBox.addEventListener('input', function () {
+        cs.price = priceBox.value || '0';
+        pInp.value = cs.price;
+        updateCostSummary();
+      });
+      var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'service-chip-remove'; btn.setAttribute('aria-label', 'Remove service'); btn.textContent = '×';
+      btn.addEventListener('click', function () { removeCustomService(idx); });
+      chip.appendChild(lbl);
+      chip.appendChild(priceBox);
+      chip.appendChild(btn);
+      wrap.appendChild(chip);
+    });
   }
   function updateCostSummary() {
     var base = parseFloat((document.getElementById('f_labor_cost') || {}).value || '0');
@@ -278,6 +347,9 @@
     serviceState.selected.forEach(function (id) {
       var it = serviceState.items.filter(function (s) { return String(s.id) === String(id); })[0];
       if (it) svc += parseFloat(it.price || 0) || 0;
+    });
+    serviceState.custom.forEach(function (cs) {
+      svc += Math.max(0, parseFloat(cs.price || 0) || 0);
     });
     var baseEl = document.getElementById('cost_base_labor');
     var svcEl = document.getElementById('cost_services');
@@ -299,8 +371,16 @@
     function closeSvc() { svcPanel.hidden = true; }
     svcInput.addEventListener('focus', openSvc);
     svcInput.addEventListener('input', function () { if (svcPanel.hidden) openSvc(); renderServiceList(svcInput.value); });
+    svcInput.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' && svcInput.value.trim() !== '') {
+        var customOpt = qs('.combobox-option-custom', svcPanel);
+        if (customOpt) { ev.preventDefault(); addCustomService(svcInput.value, '0.00'); }
+      }
+    });
     svcInput.addEventListener('blur', function () { setTimeout(closeSvc, 160); });
     if (svcToggle) svcToggle.addEventListener('click', function () { if (svcPanel.hidden) { svcInput.focus(); openSvc(); } else closeSvc(); });
+    renderSelectedServices();
+    updateCostSummary();
   }
 
   // Customer -> Vehicle dependency

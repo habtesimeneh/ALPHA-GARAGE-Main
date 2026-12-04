@@ -411,6 +411,8 @@ ui_header('Financial Dashboard', 'dashboard');
   </div>
 </div>
 
+<?php $paymentTxLog = ManualPaymentService::recentTransactionLog(12); include APP_ROOT . '/app/views/partials/payment_transaction_log.php'; ?>
+
 </div><!-- /.dashboard-data -->
 
 <?php ui_footer();

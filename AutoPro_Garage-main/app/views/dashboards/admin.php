@@ -391,6 +391,8 @@ ui_header('Dashboard', 'dashboard');
 <div class="alert alert-warn" role="status"><strong>Expense ledger not ready.</strong> Apply <code>database/migrations/20261108_expense_ledger.sql</code> and grant the runtime account <code>SELECT, INSERT</code> on <code>expenses</code>. Profit/loss and expense charts will use real ledger data once enabled. See documentation/INSTALLATION_GUIDE.md.</div>
 <?php endif; ?>
 
+<?php if ($canPayments): $paymentTxLog = ManualPaymentService::recentTransactionLog(12); include APP_ROOT . '/app/views/partials/payment_transaction_log.php'; endif; ?>
+
 <p class="analytics-limit-note"><strong><?= e(t('Financial definitions (real records only):', 'Financial definitions (real records only):')) ?></strong> <?= e(t('Total Revenue = payments received minus refunds (collected cash). Total Expenses = manual expense ledger entries + inventory stock purchases (opening stock excluded). Net Profit/Loss is a cash-basis management estimate, not audited accrual profit. Pending Payments = outstanding invoice balances (invoiced amounts not yet collected). No sample or fabricated values are displayed.', 'Total Revenue = payments received minus refunds (collected cash). Total Expenses = manual expense ledger entries + inventory stock purchases (opening stock excluded). Net Profit/Loss is a cash-basis management estimate, not audited accrual profit. Pending Payments = outstanding invoice balances (invoiced amounts not yet collected). No sample or fabricated values are displayed.')) ?></p>
 </div><!-- /dashboard-data -->
 

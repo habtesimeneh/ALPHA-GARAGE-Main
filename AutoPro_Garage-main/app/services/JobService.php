@@ -58,9 +58,11 @@ final class JobService
 
             $serviceIds = self::normalizeServiceIds($d['service_ids'] ?? []);
             $services = self::activeServicesByIds($serviceIds);
+            $customServices = self::normalizeCustomServices($d['custom_services'] ?? []);
             $baseLaborCents = to_cents($d['labor_cost'] ?: '0');
             $serviceCents = 0;
             foreach ($services as $s) { $serviceCents += to_cents($s['standard_price']); }
+            foreach ($customServices as $cs) { $serviceCents += to_cents($cs['price']); }
             $totalLaborCents = $baseLaborCents + $serviceCents;
 
             $priority = self::normalizePriority($d['priority'] ?? null);
@@ -102,6 +104,13 @@ final class JobService
                     [$id, (int) $s['id'], $s['name'], $s['standard_price'], $mech['id'] ?? null]
                 );
             }
+            foreach ($customServices as $cs) {
+                Database::run(
+                    'INSERT INTO job_services (job_id, service_id, service_name, price, status, assigned_mechanic_id, notes)
+                     VALUES (?, NULL, ?, ?, "Pending", ?, NULL)',
+                    [$id, $cs['name'], $cs['price'], $mech['id'] ?? null]
+                );
+            }
 
             self::addUpdate($id, 'status', 'Job card created', null, 'Pending');
             $audit = ['job_number' => $number, 'customer_id' => $cust['id'], 'vehicle_id' => $veh['id'],
@@ -133,6 +142,26 @@ final class JobService
             if ($id > 0 && !in_array($id, $out, true)) { $out[] = $id; }
         }
         if (count($out) > 30) { throw new DomainException('Too many services selected.'); }
+        return $out;
+    }
+
+    /** @return list<array{name:string,price:string}> */
+    private static function normalizeCustomServices(mixed $raw): array
+    {
+        if (!is_array($raw)) { return []; }
+        $out = [];
+        $seen = [];
+        foreach ($raw as $item) {
+            if (!is_array($item)) { continue; }
+            $name = trim((string) ($item['name'] ?? ''));
+            if ($name === '') { continue; }
+            $name = mb_substr($name, 0, 150);
+            $key = mb_strtolower($name);
+            if (isset($seen[$key])) { continue; }
+            $seen[$key] = true;
+            $price = max(0.0, (float) ($item['price'] ?? 0));
+            $out[] = ['name' => $name, 'price' => number_format($price, 2, '.', '')];
+        }
         return $out;
     }
 

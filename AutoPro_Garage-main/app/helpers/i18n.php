@@ -47,20 +47,20 @@ if (!function_exists('init_language')) {
             }
         }
 
-        // 2. Check active session
-        if (session_status() === PHP_SESSION_ACTIVE && !empty($_SESSION['lang']) && in_array($_SESSION['lang'], supported_languages(), true)) {
-            $lang = (string) $_SESSION['lang'];
-            $_COOKIE['GMS_LANG'] = $lang;
-            return $lang;
-        }
-
-        // 3. Check persistent cookie
+        // 2. Check persistent cookie (synced by both PHP and client-side i18n.js)
         if (!empty($_COOKIE['GMS_LANG']) && in_array($_COOKIE['GMS_LANG'], supported_languages(), true)) {
             $lang = (string) $_COOKIE['GMS_LANG'];
             if (session_status() === PHP_SESSION_ACTIVE) {
                 $_SESSION['lang'] = $lang;
                 $_SESSION['gms_lang'] = $lang;
             }
+            return $lang;
+        }
+
+        // 3. Fallback to active session
+        if (session_status() === PHP_SESSION_ACTIVE && !empty($_SESSION['lang']) && in_array($_SESSION['lang'], supported_languages(), true)) {
+            $lang = (string) $_SESSION['lang'];
+            $_COOKIE['GMS_LANG'] = $lang;
             return $lang;
         }
 
@@ -2983,6 +2983,82 @@ if (!function_exists('amharic_dictionary')) {
             'Method' => 'የክፍያ ዘዴ',
             'No payments yet.' => 'እስካሁን የተፈጸመ ክፍያ የለም።',
             'No billable items.' => 'ምንም ሊከፈልበት የሚገባ ንጥል የለም።',
+
+            // --- Company Manager Executive Dashboard ---
+            'Company Manager' => 'የኩባንያ ሥራ አስኪያጅ',
+            'Company Manager Dashboard' => 'የኩባንያ ሥራ አስኪያጅ ዳሽቦርድ',
+            'Company Manager Executive Dashboard' => 'የኩባንያ ሥራ አስኪያጅ አጠቃላይ ዳሽቦርድ',
+            'Garage operations, inventory control, approvals, and executive performance' => 'የጋራዥ ሥራዎች፣ የዕቃዎች ክምችት፣ ማጽደቂያዎች እና የአፈጻጸም ክትትል',
+            'Reporting Period' => 'የሪፖርት ጊዜ',
+            'Last 7 Days' => 'ያለፉት 7 ቀናት',
+            'Last 30 Days' => 'ያለፉት 30 ቀናት',
+            'Last 90 Days' => 'ያለፉት 90 ቀናት',
+            '7 Days' => '7 ቀናት',
+            '30 Days' => '30 ቀናት',
+            '90 Days' => '90 ቀናት',
+            'Garage Operations' => 'የጋራዥ ሥራዎች',
+            'Active Jobs' => 'በሂደት ላይ ያሉ ሥራዎች',
+            'in workshop' => 'በዎርክሾፕ ውስጥ',
+            'Pending Appointments' => 'በመጠባበቅ ላይ ያሉ ቀጠሮዎች',
+            'escalated to manager' => 'ለሥራ አስኪያጅ የተላኩ',
+            'Awaiting Quote Approval' => 'የዋጋ ግምት ማጽደቅ የሚጠብቁ',
+            'discount approvals' => 'የቅናሽ ማጽደቂያዎች',
+            'Awaiting Invoice / Finance' => 'ደረሰኝ / ፋይናንስ የሚጠብቁ',
+            'delivered' => 'ተረክበዋል',
+            'Escalated Appointments' => 'ለሥራ አስኪያጅ የተላኩ ቀጠሮዎች',
+            'Customer & Vehicle' => 'ደንበኛ እና ተሽከርካሪ',
+            'Approve' => 'አጽድቅ',
+            'No escalated appointments pending.' => 'በመጠባበቅ ላይ ያሉ የተላኩ ቀጠሮዎች የሉም።',
+            'Pending Discount & Expense Approvals' => 'ማጽደቅ የሚጠብቁ ቅናሾች እና ወጪዎች',
+            'Details' => 'ዝርዝር',
+            'Review' => 'ገምግም',
+            'No pending discount or expense approvals.' => 'ማጽደቅ የሚጠብቁ ቅናሾች ወይም ወጪዎች የሉም።',
+            'Inventory Control' => 'የዕቃዎች ክምችት ቁጥጥር',
+            'Active Spare Parts' => 'ንቁ መለዋወጫ ዕቃዎች',
+            'units in stock' => 'ፍሬ በክምችት',
+            'Low / Out of Stock' => 'ዝቅተኛ / ያለቀ ክምችት',
+            'Review stock alerts' => 'የክምችት ማስጠንቀቂያዎችን ይመልከቱ',
+            'Pending Part Requests' => 'በመጠባበቅ ላይ ያሉ የዕቃ ጥያቄዎች',
+            'units issued in period' => 'ፍሬ በዚህ ጊዜ ወጥቷል',
+            'Inventory Valuation' => 'የክምችት ዋጋ ግምት',
+            'active suppliers' => 'ንቁ አቅራቢዎች',
+            'Issue Parts' => 'ዕቃ አውጣ',
+            'Qty / Stock' => 'ብዛት / ክምችት',
+            'Approve & Issue' => 'አጽድቅ እና አውጣ',
+            'No pending part requests.' => 'በመጠባበቅ ላይ ያሉ የዕቃ ጥያቄዎች የሉም።',
+            'Recent Stock Movements' => 'የቅርብ ጊዜ የክምችት እንቅስቃሴዎች',
+            'Full history' => 'ሙሉ ታሪክ',
+            'Balance' => 'ቀሪ',
+            'No recent stock movements.' => 'የቅርብ ጊዜ የክምችት እንቅስቃሴ የለም።',
+            'Performance & Finance' => 'አፈጻጸም እና ፋይናንስ',
+            'Period Revenue' => 'የጊዜው ገቢ',
+            'Invoiced:' => 'በደረሰኝ የተጠየቀ:',
+            'Period Expenses' => 'የጊዜው ወጪዎች',
+            'pending approval' => 'ማጽደቅ የሚጠብቁ',
+            'Net Operating Result' => 'የተጣራ የሥራ ውጤት',
+            'Verified payments minus expenses' => 'የተረጋገጡ ክፍያዎች ወጪ ተቀንሶ',
+            'Job Completion Rate' => 'የሥራ ማጠናቀቂያ ምጣኔ',
+            'jobs completed' => 'ሥራዎች ተጠናቀዋል',
+            'Mechanic Workload & Performance' => 'የመካኒኮች የሥራ ጫና እና አፈጻጸም',
+            'Detailed Reports' => 'ዝርዝር ሪፖርቶች',
+            'Completed' => 'ተጠናቋል',
+            'Total' => 'ጠቅላላ',
+            'No active mechanics found.' => 'ንቁ መካኒክ አልተገኘም።',
+            'purchase' => 'ግዢ',
+            'issue' => 'ወጪ',
+            'return' => 'ተመላሽ',
+            'adjustment_in' => 'ማስተካከያ (ገቢ)',
+            'adjustment_out' => 'ማስተካከያ (ወጪ)',
+            'available' => 'ዝግጁ',
+            'busy' => 'በሥራ ላይ',
+            'off_duty' => 'ከሥራ ውጪ',
+            'Account details, profile photo and password' => 'የመለያ ዝርዝሮች፣ የመገለጫ ፎቶ እና የይለፍ ቃል',
+            'Profile picture (JPG, PNG, WEBP, max 2 MB)' => 'የመገለጫ ፎቶ (JPG, PNG, WEBP፣ ከፍተኛ 2 MB)',
+            'Upload photo' => 'ፎቶ ጫን',
+            'Remove photo' => 'ፎቶ አስወግድ',
+            'Profile picture updated.' => 'የመገለጫ ፎቶ ተዘምኗል።',
+            'Profile picture removed.' => 'የመገለጫ ፎቶ ተወግዷል።',
+            'My profile & photo' => 'የእኔ መገለጫ እና ፎቶ',
 
         ];
 

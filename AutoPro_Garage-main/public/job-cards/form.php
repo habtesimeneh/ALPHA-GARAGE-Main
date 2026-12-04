@@ -27,10 +27,12 @@ $v = $job ?: [
     'priority' => 'Normal',
 ];
 $selectedServiceIds = [];
+$customServices = [];
 $errors = [];
 
 if (is_post()) {
     $selectedServiceIds = array_values(array_unique(array_filter(array_map('intval', (array) ($_POST['service_ids'] ?? [])), function ($x) { return $x > 0; })));
+    $customServices = array_values(array_filter((array) ($_POST['custom_services'] ?? []), static fn($cs): bool => is_array($cs) && trim((string) ($cs['name'] ?? '')) !== ''));
     $v = [
         'customer_id' => post('customer_id', (string) ($job['customer_id'] ?? '')),
         'vehicle_id' => post('vehicle_id', (string) ($job['vehicle_id'] ?? '')),
@@ -73,6 +75,7 @@ if (is_post()) {
                 $newId = $id;
             } else {
                 $v['service_ids'] = $selectedServiceIds;
+                $v['custom_services'] = $customServices;
                 $newId = JobService::create($v);
             }
             flash('success', $job ? 'Job card updated.' : 'Job card created.');
@@ -112,11 +115,23 @@ $formConfig = [
     'currency' => $currency,
     'isCreate' => $isCreate,
     'csrf' => '',
+    'services' => array_map(static function (array $r) use ($currency): array {
+        $price = (string) $r['standard_price'];
+        return [
+            'id' => (int) $r['id'],
+            'label' => $r['name'] . ' — ' . $currency . ' ' . number_format((float) $price, 2),
+            'name' => $r['name'],
+            'category' => $r['category'],
+            'description' => $r['description'] ?? '',
+            'price' => $price,
+        ];
+    }, $services),
     'selected' => [
         'customer_id' => (string) ($v['customer_id'] ?? ''),
         'vehicle_id' => (string) ($v['vehicle_id'] ?? ''),
         'mechanic_id' => (string) ($v['mechanic_id'] ?? ''),
         'service_ids' => array_map('intval', $selectedServiceIds),
+        'custom_services' => $customServices,
     ],
 ];
 

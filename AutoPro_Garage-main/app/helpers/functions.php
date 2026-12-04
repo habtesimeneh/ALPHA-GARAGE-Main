@@ -4,6 +4,113 @@ declare(strict_types=1);
 require_once __DIR__ . '/i18n.php';
 require_once __DIR__ . '/ethiopian_calendar.php';
 
+/** Check whether users.avatar_path column exists (safe on pre-migration databases). */
+function user_avatar_supported(): bool
+{
+    static $supported = null;
+    if ($supported !== null) {
+        return $supported;
+    }
+    try {
+        $cnt = (int) Database::value(
+            "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'avatar_path'"
+        );
+        return $supported = ($cnt > 0);
+    } catch (Throwable $e) {
+        return $supported = false;
+    }
+}
+
+/** Locate an uploaded avatar filename for $userId in storage/uploads/avatars (fallback when DB column is not yet migrated). */
+function user_avatar_find_file(int $userId): ?string
+{
+    if ($userId <= 0) {
+        return null;
+    }
+    $dir = storage_path('uploads/avatars');
+    if (!is_dir($dir)) {
+        return null;
+    }
+    $matches = glob($dir . '/avatar_' . $userId . '_*.{jpg,jpeg,png,webp}', GLOB_BRACE) ?: [];
+    if (!$matches) {
+        $matches = glob($dir . '/avatar_' . $userId . '.{jpg,jpeg,png,webp}', GLOB_BRACE) ?: [];
+    }
+    if (!$matches) {
+        return null;
+    }
+    return basename((string) end($matches));
+}
+
+/** Return the safe avatar image URL for a user, or null if no avatar is uploaded. */
+function user_avatar_url(?array $user): ?string
+{
+    if (!$user || empty($user['id'])) {
+        return null;
+    }
+    $file = !empty($user['avatar_path']) ? (string) $user['avatar_path'] : user_avatar_find_file((int) $user['id']);
+    if ($file === null || $file === '') {
+        return null;
+    }
+    $ver = substr(md5($file), 0, 8);
+    return url('avatar.php?id=' . (int) $user['id'] . '&v=' . $ver);
+}
+
+/** Render a user's avatar (uploaded image or initials fallback). */
+function user_avatar_html(?array $user, string $extraClass = ''): string
+{
+    $cls = trim('avatar ' . $extraClass);
+    $imgUrl = user_avatar_url($user);
+    if ($imgUrl !== null) {
+        return '<span class="' . e($cls) . ' has-img"><img src="' . e($imgUrl) . '" alt="' . e($user['full_name'] ?? 'Profile') . '" class="avatar-img"></span>';
+    }
+    $initial = mb_strtoupper(mb_substr((string) ($user['full_name'] ?? 'U'), 0, 1));
+    return '<span class="' . e($cls) . '">' . e($initial) . '</span>';
+}
+
+/** Render the logged-in user dropdown (profile image + click-to-open menu with Sign Out) for public pages. */
+function public_user_menu_html(?array $user): string
+{
+    if (!$user) {
+        return '';
+    }
+    $dashUrl = ($user['role_name'] ?? '') === 'customer' ? url('customer.php') : (can('dashboard.view') ? url('dashboard.php') : url('profile.php'));
+    $firstName = explode(' ', trim((string) ($user['full_name'] ?? $user['username'] ?? 'User')))[0];
+    $html = '<details class="dropdown public-user-dropdown" id="public-user-menu">';
+    $html .= '<summary aria-label="' . e(t('Account menu', 'Account menu')) . '">';
+    $html .= user_avatar_html($user);
+    $html .= '<span class="public-user-name">' . e($firstName) . '</span>';
+    $html .= '<svg class="caret" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M5.5 7.5l4.5 4.5 4.5-4.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    $html .= '</summary>';
+    $html .= '<div class="dropdown-menu public-user-menu">';
+    $html .= '<div class="dropdown-head"><strong>' . e($user['full_name']) . '</strong><small>' . e(t($user['role_label'] ?? '', $user['role_label'] ?? '')) . '</small></div>';
+    $html .= '<a href="' . e($dashUrl) . '">' . e(t('Dashboard', 'Dashboard')) . '</a>';
+    $html .= '<a href="' . e(url('profile.php')) . '">' . e(t('My profile & photo', 'My profile & photo')) . '</a>';
+    $html .= '<form method="post" action="' . e(url('logout.php')) . '">' . csrf_field() . '<button type="submit">' . e(t('Sign out', 'Sign out')) . '</button></form>';
+    $html .= '</div></details>';
+    return $html;
+}
+
+/**
+ * Renders the public navbar auth controls: logged-in profile avatar dropdown,
+ * or Sign In / Get Started buttons plus a compact mobile profile icon for guests.
+ */
+function public_nav_auth_html(): string
+{
+    $u = current_user();
+    if ($u) {
+        return public_user_menu_html($u);
+    }
+    $loginUrl = e(url('login.php'));
+    $regUrl   = e(url('register.php'));
+    $signIn   = e(t('Sign In', 'Sign In'));
+    $getStart = e(t('Get Started', 'Get Started'));
+    $svg = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>';
+
+    return '<a href="' . $loginUrl . '" class="btn-nav-login">' . $signIn . '</a>'
+         . '<a href="' . $regUrl . '" class="btn-nav-cta">' . $getStart . '</a>'
+         . '<a href="' . $loginUrl . '" class="btn-nav-profile-icon" aria-label="' . $signIn . '" title="' . $signIn . '">' . $svg . '</a>';
+}
+
 /* ---------------------------------------------------------------- output / urls */
 function e(mixed $v): string
 {

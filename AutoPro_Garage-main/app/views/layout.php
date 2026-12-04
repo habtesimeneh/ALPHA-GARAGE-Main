@@ -103,8 +103,8 @@ function ui_header(string $title, string $active = '', array $opts = []): void
     </nav>
     <div class="sidebar-foot">
       <a class="user-chip" href="<?= e(url('profile.php')) ?>" title="<?= e(t('My profile and password', 'My profile and password')) ?>">
-        <span class="avatar"><?= e(mb_strtoupper(mb_substr($u['full_name'], 0, 1))) ?></span>
-        <span><strong><?= e($u['full_name']) ?></strong><small><?= e($u['role_label']) ?></small></span>
+        <?= user_avatar_html($u) ?>
+        <span><strong><?= e($u['full_name']) ?></strong><small><?= e(t($u['role_label'], $u['role_label'])) ?></small></span>
       </a>
       <form method="post" action="<?= e(url('logout.php')) ?>"><?= csrf_field() ?><button class="btn btn-ghost btn-block" type="submit"><?= e(t('Sign out', 'Sign out')) ?></button></form>
     </div>
@@ -142,32 +142,40 @@ function ui_header(string $title, string $active = '', array $opts = []): void
         <?php 
           $notifCount = NotificationService::unreadCount();
           $recentNotifs = NotificationService::unreadForCurrentUser();
+          $latestNotifId = !empty($recentNotifs) ? (int) ($recentNotifs[0]['id'] ?? 0) : 0;
         ?>
-        <details class="dropdown" id="notif-menu">
-          <summary class="icon-btn notif" aria-label="<?= $notifCount ? e($notifCount . ' unread alerts') : 'No notifications' ?>" title="System alerts">
+        <details class="dropdown" id="notif-menu"
+          data-notif-poll="<?= e(url('notifications/poll.php')) ?>"
+          data-user-id="<?= (int) $u['id'] ?>"
+          data-notif-count="<?= (int) $notifCount ?>"
+          data-notif-latest-id="<?= (int) $latestNotifId ?>">
+          <summary class="icon-btn notif" id="notif-summary" aria-label="<?= $notifCount ? e($notifCount . ' unread alerts') : 'No notifications' ?>" title="System alerts">
             <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
-            <?php if ($notifCount > 0): ?><span class="notif-dot"><?= (int) $notifCount ?></span><?php endif; ?>
+            <span class="notif-dot" id="notif-badge"<?= $notifCount > 0 ? '' : ' hidden' ?>><?= (int) $notifCount ?></span>
           </summary>
           <div class="dropdown-menu notification-dropdown">
             <div class="dropdown-head notification-dropdown-head">
-              <strong><?= e(t('Alerts', 'Alerts')) ?> (<?= (int) $notifCount ?>)</strong>
-              <?php if ($notifCount > 0): ?>
-                <form method="post" action="<?= e(url('notifications/mark_read.php')) ?>" class="notification-mark-read">
+              <strong><?= e(t('Alerts', 'Alerts')) ?> (<span id="notif-head-count"><?= (int) $notifCount ?></span>)</strong>
+              <div class="notification-head-actions">
+                <button type="button" class="btn btn-ghost btn-sm notif-sound-toggle" id="notif-sound-toggle" aria-pressed="true" title="<?= e(t('Toggle notification sound', 'Toggle notification sound')) ?>">🔔</button>
+                <form method="post" action="<?= e(url('notifications/mark_read.php')) ?>" class="notification-mark-read" id="notif-mark-read-form"<?= $notifCount > 0 ? '' : ' hidden' ?>>
                   <?= csrf_field() ?>
                   <button type="submit" class="btn btn-ghost btn-sm"><?= e(t('Mark all read', 'Mark all read')) ?></button>
                 </form>
+              </div>
+            </div>
+            <div id="notif-list">
+              <?php if (empty($recentNotifs)): ?>
+                <div class="notification-empty"><?= e(t('No unread notifications', 'No unread notifications')) ?></div>
+              <?php else: ?>
+                <?php foreach ($recentNotifs as $nt): ?>
+                  <a href="<?= e(url($nt['link'] ?: 'notifications/')) ?>" class="notification-item">
+                    <strong><?= e($nt['title']) ?></strong>
+                    <span><?= e($nt['message']) ?></span>
+                  </a>
+                <?php endforeach; ?>
               <?php endif; ?>
             </div>
-            <?php if (empty($recentNotifs)): ?>
-              <div class="notification-empty"><?= e(t('No unread notifications', 'No unread notifications')) ?></div>
-            <?php else: ?>
-              <?php foreach ($recentNotifs as $nt): ?>
-                <a href="<?= e(url($nt['link'] ?: 'notifications/')) ?>" class="notification-item">
-                  <strong><?= e($nt['title']) ?></strong>
-                  <span><?= e($nt['message']) ?></span>
-                </a>
-              <?php endforeach; ?>
-            <?php endif; ?>
             <div class="notification-all">
               <a class="notification-all-link" href="<?= e(url('notifications/')) ?>"><?= e(t('View all alerts', 'View all alerts')) ?></a>
             </div>
@@ -175,12 +183,12 @@ function ui_header(string $title, string $active = '', array $opts = []): void
         </details>
         <details class="dropdown" id="user-menu">
           <summary aria-label="Account menu">
-            <span class="avatar"><?= e(mb_strtoupper(mb_substr($u['full_name'], 0, 1))) ?></span>
+            <?= user_avatar_html($u) ?>
             <span class="dropdown-name small"><?= e(explode(' ', $u['full_name'])[0]) ?></span>
             <svg class="caret" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 7.5l4.5 4.5 4.5-4.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </summary>
           <div class="dropdown-menu">
-            <div class="dropdown-head"><strong><?= e($u['full_name']) ?></strong><small><?= e($u['role_label']) ?></small></div>
+            <div class="dropdown-head"><strong><?= e($u['full_name']) ?></strong><small><?= e(t($u['role_label'], $u['role_label'])) ?></small></div>
             <a href="<?= e(url('profile.php')) ?>"><?= e(t('My profile & password', 'My profile & password')) ?></a>
             <form method="post" action="<?= e(url('logout.php')) ?>"><?= csrf_field() ?><button type="submit"><?= e(t('Sign out', 'Sign out')) ?></button></form>
           </div>

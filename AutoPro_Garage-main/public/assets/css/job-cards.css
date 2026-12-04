@@ -42,3 +42,15 @@
 .jv-release-form { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .jv-release-label { font-weight: 600; }
 .jv-release-input { max-width: 260px; font-family: monospace; font-weight: 700; }
+
+/* Dark mode overrides for high-contrast readability */
+html[data-theme="dark"] .jv-wf-card { background: var(--surface); border-color: var(--border); }
+html[data-theme="dark"] .jv-stage-pending { background: var(--surface-alt); color: var(--text-secondary); }
+html[data-theme="dark"] .jv-banner-success { background: rgba(16, 185, 129, 0.14); border-color: rgba(52, 211, 153, 0.4); }
+html[data-theme="dark"] .jv-banner-warning { background: rgba(245, 158, 11, 0.14); border-color: rgba(251, 191, 36, 0.4); }
+html[data-theme="dark"] .jv-banner-info { background: rgba(59, 130, 246, 0.14); border-color: rgba(96, 165, 250, 0.4); }
+html[data-theme="dark"] .jv-banner-purple { background: rgba(168, 85, 247, 0.14); border-color: rgba(192, 132, 252, 0.4); }
+html[data-theme="dark"] .jv-banner-release { border-top-color: var(--gold-primary); }
+html[data-theme="dark"] .jv-banner-desc { color: var(--text-secondary); }
+html[data-theme="dark"] .jv-callout-danger { background: rgba(239, 68, 68, 0.14); color: #fecaca; }
+html[data-theme="dark"] .jv-callout-success { background: rgba(16, 185, 129, 0.14); color: #a7f3d0; }

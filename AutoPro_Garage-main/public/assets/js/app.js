@@ -227,4 +227,230 @@
     btn.textContent = isPass ? '🔒' : '👁';
     btn.setAttribute('aria-label', isPass ? 'Hide password' : 'Show password');
   });
+
+  // Dropdown + custom text input toggle when "Other" is selected
+  const syncCustomSelect = (sel, shouldFocus = false) => {
+    const targetId = sel.getAttribute('data-custom-toggle');
+    if (!targetId) return;
+    const wrap = document.getElementById(targetId + '_wrap');
+    const inp = document.getElementById(targetId);
+    if (!wrap || !inp) return;
+    const triggerVal = sel.getAttribute('data-custom-value');
+    const showCustom = triggerVal ? (sel.value === triggerVal) : (sel.value === 'Other' || sel.value === 'other');
+    wrap.hidden = !showCustom;
+    if (showCustom && shouldFocus) {
+      inp.focus();
+    }
+  };
+  document.querySelectorAll('select[data-custom-toggle]').forEach(sel => {
+    syncCustomSelect(sel, false);
+    sel.addEventListener('change', () => syncCustomSelect(sel, true));
+  });
+
+  // Auto-fill amount field when selecting an invoice with data-balance
+  document.querySelectorAll('select[data-fill-amount]').forEach(sel => {
+    sel.addEventListener('change', () => {
+      const targetSel = sel.getAttribute('data-fill-amount');
+      const amountInp = targetSel ? document.querySelector(targetSel) : null;
+      if (!amountInp) return;
+      const opt = sel.options[sel.selectedIndex];
+      const bal = opt ? opt.getAttribute('data-balance') : null;
+      if (bal !== null && parseFloat(bal) > 0) {
+        amountInp.value = bal;
+      }
+    });
+  });
+
+  /* ---- real-time in-app notifications + chime (works on login & while online) ---- */
+  const notifMenu = $('#notif-menu');
+  if (notifMenu && notifMenu.dataset.notifPoll) {
+    const pollUrl = notifMenu.dataset.notifPoll;
+    const uid = notifMenu.dataset.userId || '0';
+    const soundBtn = $('#notif-sound-toggle');
+    const badge = $('#notif-badge');
+    const summary = $('#notif-summary');
+    const headCount = $('#notif-head-count');
+    const listWrap = $('#notif-list');
+    const markForm = $('#notif-mark-read-form');
+
+    const SOUND_KEY = 'gms.notif_sound';
+    const LAST_ID_KEY = 'gms.notif_last_id.' + uid;
+
+    let soundEnabled = true;
+    try {
+      soundEnabled = localStorage.getItem(SOUND_KEY) !== 'off';
+    } catch (e) { /* storage unavailable */ }
+
+    const syncSoundBtn = () => {
+      if (!soundBtn) return;
+      soundBtn.setAttribute('aria-pressed', String(soundEnabled));
+      soundBtn.textContent = soundEnabled ? '🔔' : '🔕';
+      soundBtn.title = soundEnabled ? 'Notification sound: ON' : 'Notification sound: OFF';
+    };
+    syncSoundBtn();
+
+    let audioCtx = null;
+    let pendingChime = false;
+
+    const getAudioCtx = () => {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      if (!audioCtx) audioCtx = new Ctx();
+      return audioCtx;
+    };
+
+    const playToneSequence = ctx => {
+      const now = ctx.currentTime;
+      const notes = [587.33, 880.0]; // D5 -> A5 pleasant two-tone chime
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const start = now + idx * 0.13;
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(0.14, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.28);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.3);
+      });
+    };
+
+    const playChime = () => {
+      if (!soundEnabled) return;
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      if (ctx.state === 'suspended') {
+        pendingChime = true;
+        ctx.resume().then(() => {
+          if (pendingChime && soundEnabled) {
+            pendingChime = false;
+            playToneSequence(ctx);
+          }
+        }).catch(() => { /* wait for user gesture */ });
+        return;
+      }
+      pendingChime = false;
+      playToneSequence(ctx);
+    };
+
+    const unlockAudioOnGesture = () => {
+      if (!pendingChime || !soundEnabled) return;
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      ctx.resume().then(() => {
+        if (pendingChime && soundEnabled) {
+          pendingChime = false;
+          playToneSequence(ctx);
+        }
+      }).catch(() => { /* ignore */ });
+    };
+    document.addEventListener('pointerdown', unlockAudioOnGesture, { passive: true });
+    document.addEventListener('keydown', unlockAudioOnGesture, { passive: true });
+
+    if (soundBtn) {
+      soundBtn.addEventListener('click', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        soundEnabled = !soundEnabled;
+        try { localStorage.setItem(SOUND_KEY, soundEnabled ? 'on' : 'off'); } catch (err) { /* ignore */ }
+        syncSoundBtn();
+        if (soundEnabled) playChime();
+      });
+    }
+
+    const getLastSeenId = () => {
+      try {
+        const v = parseInt(sessionStorage.getItem(LAST_ID_KEY) || '0', 10);
+        return Number.isFinite(v) ? v : 0;
+      } catch (e) { return 0; }
+    };
+    const setLastSeenId = id => {
+      try { sessionStorage.setItem(LAST_ID_KEY, String(id)); } catch (e) { /* ignore */ }
+    };
+
+    const renderNotifications = (count, items) => {
+      if (badge) {
+        badge.textContent = String(count);
+        badge.hidden = count <= 0;
+      }
+      if (summary) {
+        summary.setAttribute('aria-label', count > 0 ? `${count} unread alerts` : 'No notifications');
+      }
+      if (headCount) {
+        headCount.textContent = String(count);
+      }
+      if (markForm) {
+        markForm.hidden = count <= 0;
+      }
+      if (!listWrap) return;
+      listWrap.textContent = '';
+      if (!items || items.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'notification-empty';
+        empty.textContent = 'No unread notifications';
+        listWrap.appendChild(empty);
+        return;
+      }
+      items.forEach(nt => {
+        const a = document.createElement('a');
+        a.className = 'notification-item';
+        a.href = nt.link || '#';
+        const strong = document.createElement('strong');
+        strong.textContent = nt.title || 'Alert';
+        const span = document.createElement('span');
+        span.textContent = nt.message || '';
+        a.append(strong, span);
+        listWrap.appendChild(a);
+      });
+    };
+
+    // Announce unread alerts when user first comes online in this session
+    const initialCount = parseInt(notifMenu.dataset.notifCount || '0', 10) || 0;
+    const initialLatestId = parseInt(notifMenu.dataset.notifLatestId || '0', 10) || 0;
+    if (initialCount > 0 && initialLatestId > getLastSeenId()) {
+      setLastSeenId(initialLatestId);
+      const firstTitle = notifMenu.querySelector('.notification-item strong');
+      const label = firstTitle ? firstTitle.textContent : 'New alert';
+      toast(initialCount === 1 ? label : `${initialCount} unread alerts — ${label}`, 'info', 8000);
+      playChime();
+    }
+
+    let pollTimer = null;
+    const pollNotifications = () => {
+      if (document.hidden) return;
+      fetch(pollUrl, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+        .then(res => {
+          if (res.status === 401) {
+            if (pollTimer) clearInterval(pollTimer);
+            return null;
+          }
+          return res.ok ? res.json() : null;
+        })
+        .then(data => {
+          if (!data || !data.ok) return;
+          const count = parseInt(data.unread_count, 10) || 0;
+          const latestId = parseInt(data.latest_id, 10) || 0;
+          const items = Array.isArray(data.items) ? data.items : [];
+          renderNotifications(count, items);
+
+          const lastSeen = getLastSeenId();
+          if (latestId > lastSeen && count > 0) {
+            setLastSeenId(latestId);
+            const newest = items[0];
+            const msg = newest ? `${newest.title}: ${newest.message}` : `${count} unread alert(s)`;
+            toast(msg, 'info', 8000);
+            playChime();
+          }
+        })
+        .catch(() => { /* network hiccup: retry on next interval */ });
+    };
+
+    pollTimer = setInterval(pollNotifications, 15000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) pollNotifications();
+    });
+  }
 })();

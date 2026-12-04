@@ -168,7 +168,7 @@ ui_header(t('Company Manager Dashboard', 'Company Manager Dashboard'), 'dashboar
 ]);
 page_header(
     t('Company Manager Executive Dashboard', 'Company Manager Executive Dashboard'),
-    t('Garage operations, inventory control, approvals, and executive performance', 'Garage operations, inventory control, approvals, and executive performance') . ' · ' . $rangeLabel
+    t('Garage operations, inventory control, approvals, and executive performance', 'Garage operations, inventory control, approvals, and executive performance') . ' · ' . t($rangeLabel, $rangeLabel)
 );
 ?>
 

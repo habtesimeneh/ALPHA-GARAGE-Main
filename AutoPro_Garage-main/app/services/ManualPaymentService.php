@@ -1022,4 +1022,64 @@ final class ManualPaymentService
 
         return $str;
     }
+
+    /**
+     * Unified recent payment transaction log for Admin and Finance dashboards.
+     * Combines immutable ledger payments/refunds with pending/under-review/rejected
+     * online manual payment submissions in reverse chronological order.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function recentTransactionLog(int $limit = 12): array
+    {
+        $limit = max(1, min(50, $limit));
+        $ledgerSql = "SELECT
+                'ledger' AS source,
+                p.id AS record_id,
+                p.receipt_number AS tx_code,
+                p.kind AS tx_type,
+                CASE WHEN p.kind = 'refund' THEN 'refunded' ELSE 'paid' END AS status,
+                p.method AS method_name,
+                p.reference AS tx_reference,
+                p.amount,
+                p.invoice_id,
+                i.invoice_number,
+                c.full_name AS customer_name,
+                COALESCE(u.full_name, 'System') AS actor_name,
+                p.paid_at AS tx_time
+            FROM payments p
+            JOIN invoices i ON i.id = p.invoice_id
+            JOIN customers c ON c.id = i.customer_id
+            LEFT JOIN users u ON u.id = p.recorded_by";
+
+        try {
+            $unionSql = "($ledgerSql)
+                UNION ALL
+                (SELECT
+                    'submission' AS source,
+                    ps.id AS record_id,
+                    ps.submission_number AS tx_code,
+                    'submission' AS tx_type,
+                    ps.status AS status,
+                    pm.name AS method_name,
+                    ps.transaction_reference AS tx_reference,
+                    ps.amount,
+                    ps.invoice_id,
+                    i.invoice_number,
+                    c.full_name AS customer_name,
+                    COALESCE(rv.full_name, ps.sender_name, 'Customer') AS actor_name,
+                    ps.created_at AS tx_time
+                FROM payment_submissions ps
+                JOIN invoices i ON i.id = ps.invoice_id
+                JOIN customers c ON c.id = i.customer_id
+                JOIN payment_methods pm ON pm.id = ps.payment_method_id
+                LEFT JOIN users rv ON rv.id = ps.reviewer_id
+                WHERE ps.status IN ('pending_verification', 'under_review', 'rejected'))
+                ORDER BY tx_time DESC, record_id DESC
+                LIMIT {$limit}";
+            return Database::all($unionSql);
+        } catch (Throwable $e) {
+            return Database::all($ledgerSql . " ORDER BY p.paid_at DESC, p.id DESC LIMIT {$limit}");
+        }
+    }
 }

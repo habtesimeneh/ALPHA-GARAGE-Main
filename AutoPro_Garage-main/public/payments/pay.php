@@ -240,7 +240,7 @@ page_header(
                         <span aria-hidden="true">🏦</span> <span id="method_box_title"><?= e(t('Garage Receiving Account Information', 'የጋራዥ መቀበያ ሂሳብ መረጃ')) ?></span>
                     </div>
                     <div id="method_box_account" class="pay-method-account"></div>
-                    <div id="method_box_name" class="muted small pay-method-name"></div>
+                    <div id="method_box_name" class="pay-method-name"></div>
                     <div id="method_box_instructions" class="pay-method-instructions"></div>
                 </div>
             </div>

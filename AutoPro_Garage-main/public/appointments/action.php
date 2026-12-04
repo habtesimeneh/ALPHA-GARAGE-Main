@@ -2,7 +2,6 @@
 declare(strict_types=1);
 require __DIR__ . '/../../app/bootstrap.php';
 require_login();
-require_permission('appointments.manage');
 require_post();
 
 $id = post_int('id');
@@ -12,6 +11,7 @@ if (!$id || !$action) { abort(400, 'Invalid request.'); }
 try {
     switch ($action) {
         case 'send_to_manager':
+            require_permission('appointments.manage');
             AppointmentService::sendToManager($id, post('notes'));
             flash('success', 'Appointment submitted to Manager for approval. SMS sent to Manager.');
             redirect('appointments/');
@@ -32,6 +32,7 @@ try {
             break;
 
         case 'cancel':
+            require_permission('appointments.manage');
             AppointmentService::updateStatus($id, 'cancelled');
             flash('success', 'Appointment cancelled.');
             redirect('appointments/');

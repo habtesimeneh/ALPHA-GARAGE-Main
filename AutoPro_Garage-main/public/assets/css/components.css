@@ -261,37 +261,40 @@ html[data-theme="dark"] .btn-back-home:focus-visible {
     margin: 0 2px !important;
   }
   .lang-switcher-pill {
-    padding: 2px 3px !important;
+    padding: 2px !important;
     gap: 2px !important;
     border-width: 1px !important;
+    min-height: 0 !important;
     flex-shrink: 0 !important;
   }
   .lang-switch-btn {
-    min-width: 32px !important;
-    height: 26px !important;
+    min-width: 26px !important;
+    height: 22px !important;
+    min-height: 22px !important;
     padding: 0 6px !important;
-    font-size: 0.74rem !important;
+    font-size: 0.68rem !important;
     font-weight: 750 !important;
     letter-spacing: 0.02em !important;
     line-height: 1 !important;
   }
   .lang-switch-sep {
-    height: 12px !important;
+    height: 10px !important;
     margin: 0 1px !important;
   }
 }
 
-@media (max-width: 380px) {
+@media (max-width: 420px) {
   .lang-switcher-pill {
-    padding: 1.5px 2px !important;
+    padding: 1.5px !important;
     gap: 1.5px !important;
     margin: 0 1px !important;
   }
   .lang-switch-btn {
-    min-width: 28px !important;
-    height: 24px !important;
-    padding: 0 5px !important;
-    font-size: 0.70rem !important;
+    min-width: 22px !important;
+    height: 20px !important;
+    min-height: 20px !important;
+    padding: 0 4px !important;
+    font-size: 0.64rem !important;
   }
   .lang-switch-sep {
     height: 10px !important;

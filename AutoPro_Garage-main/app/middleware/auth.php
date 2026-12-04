@@ -29,8 +29,9 @@ function current_user(bool $reload = false): ?array
     }
     try {
         $svCol = AuthService::sessionVersionSupported() ? ', u.session_version' : '';
+        $avCol = user_avatar_supported() ? ', u.avatar_path' : '';
         $row = Database::one(
-            'SELECT u.id, u.username, u.full_name, u.email, u.role_id, u.must_change_password' . $svCol . ', r.name AS role_name, r.label AS role_label
+            'SELECT u.id, u.username, u.full_name, u.email, u.role_id, u.must_change_password' . $svCol . $avCol . ', r.name AS role_name, r.label AS role_label
              FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = ? AND u.is_active = 1', [$id]);
     } catch (Throwable $e) {
         return null;

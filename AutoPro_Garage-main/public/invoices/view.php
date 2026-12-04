@@ -101,7 +101,7 @@ page_header($inv['invoice_number'], 'Job card ' . $inv['job_number'], $acts);
             <td>
               <?php if (can('payments.verify')): ?>
                 <a class="btn btn-ghost btn-sm" href="<?= e(url('payments/verification.php?review=' . $s['id'])) ?>"><?= e(t('Review', 'ግምገማ')) ?></a>
-              <?php elseif (!empty($s['proof_file_path'])): ?>
+              <?php elseif (!empty($s['proof_file_path']) && (can_any('payments.verify', 'payments.view') || (current_user()['role_name'] ?? '') === 'customer')): ?>
                 <a class="btn btn-ghost btn-sm" href="<?= e(url('payments/proof.php?id=' . $s['id'])) ?>" target="_blank"><?= e(t('Proof', 'ማረጋገጫ')) ?></a>
               <?php endif; ?>
             </td>
