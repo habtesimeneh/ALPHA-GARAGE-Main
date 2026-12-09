@@ -223,6 +223,9 @@ function ui_footer(): void
 <script src="<?= e(asset('js/vendor/chart.umd.min.js')) ?>"></script>
 <script src="<?= e(asset('js/dashboard.js')) ?>"></script>
 <?php endif; ?>
+<?php if (basename((string) ($_SERVER['SCRIPT_NAME'] ?? '')) === 'customer.php'): ?>
+<script src="<?= e(asset('js/payments.js')) ?>"></script>
+<?php endif; ?>
 </body>
 </html>
 <?php

@@ -228,7 +228,18 @@ $customerChartPayload = [
     ],
 ];
 
-ui_header(t('Customer Portal', 'Customer Portal'), 'dashboard');
+$activePaymentMethods = [];
+try {
+    $activePaymentMethods = ManualPaymentService::getActiveMethods();
+} catch (Throwable $e) {
+    $activePaymentMethods = [];
+}
+$unpaidInvoices = array_values(array_filter(
+    $myInvoices,
+    static fn(array $inv): bool => (float)($inv['balance'] ?? 0) > 0 && ($inv['payment_status'] ?? '') !== 'Refunded'
+));
+
+ui_header(t('Customer Portal', 'Customer Portal'), 'dashboard', ['styles' => ['payments']]);
 ?>
 
 <div class="hero booking-portal-header reveal-up">
@@ -543,6 +554,127 @@ ui_header(t('Customer Portal', 'Customer Portal'), 'dashboard');
         </tbody>
       </table>
     </div>
+  </div>
+
+  <!-- Inline Customer Manual Payment & Garage Account Details -->
+  <div class="card card-interactive reveal-up mb-4" id="pay-now">
+    <div class="card-head">
+      <div>
+        <h3><?= e(t('Pay Online (Bank Transfer / Telebirr / Manual Payment)', 'በኦንላይን ይክፈሉ (ባንክ / ቴሌብር / የእጅ ክፍያ)')) ?></h3>
+        <span class="muted small"><?= e(t('Select CBE, Telebirr, or another garage payment method to view account details and submit your payment proof right here.', 'የCBE፣ የቴሌብር ወይም ሌላ የጋራዥ የክፍያ መንገድ በመምረጥ የሂሳብ ዝርዝሩን ይመልከቱ እና የክፍያ ማስረጃዎን እዚሁ ያስገቡ።')) ?></span>
+      </div>
+    </div>
+
+    <form method="post" action="<?= e(url('payments/pay.php')) ?>" enctype="multipart/form-data" data-validate data-payment-form novalidate
+          data-label-bank="<?= e(t('Account No:', 'የሂሳብ ቁጥር:')) ?>"
+          data-label-branch="<?= e(t('Branch: ', 'ቅርንጫፍ: ')) ?>"
+          data-label-merchant="<?= e(t('Merchant Number:', 'የነጋዴ ቁጥር:')) ?>"
+          data-label-till="<?= e(t('Till Number:', 'የቲል ቁጥር:')) ?>"
+          data-label-mobile="<?= e(t('Mobile / Wallet Number:', 'የሞባይል / ዋሌት ቁጥር:')) ?>"
+          data-label-cash="<?= e(t('Direct Reception Desk Cash Settlement', 'በጋራዥ የፊት ዴስክ በጥሬ ገንዘብ ይከፈላል')) ?>"
+          data-label-account-holder="<?= e(t('Account Holder Name:', 'የሂሳብ ባለቤት ስም:')) ?>"
+          data-default-instructions="<?= e(t('Please complete the transfer to the selected account and submit your transaction reference below.', 'እባክዎ ወደ ተመረጠው ሂሳብ ክፍያውን ፈጽመው የግብይት ቁጥሩን ከዚህ በታች ያስገቡ።')) ?>">
+      <?= csrf_field() ?>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="payment_method_id"><?= e(t('Select Payment Method (CBE, Telebirr, etc.):', 'የክፍያ መንገድ ይምረጡ (CBE, ቴሌብር, ወዘተ.):')) ?> *</label>
+          <select class="input" id="payment_method_id" name="payment_method_id" required>
+            <option value=""><?= e(t('— Choose Garage Payment Method —', '— የጋራዡን የክፍያ አማራጭ ይምረጡ —')) ?></option>
+            <?php foreach ($activePaymentMethods as $pm): ?>
+              <option value="<?= (int)$pm['id'] ?>"
+                      data-type="<?= e($pm['type']) ?>"
+                      data-account-name="<?= e($pm['account_name'] ?? '') ?>"
+                      data-account-number="<?= e($pm['account_number'] ?? '') ?>"
+                      data-phone="<?= e($pm['phone_number'] ?? '') ?>"
+                      data-merchant="<?= e($pm['merchant_number'] ?? '') ?>"
+                      data-till="<?= e($pm['till_number'] ?? '') ?>"
+                      data-branch="<?= e($pm['branch'] ?? '') ?>"
+                      data-instructions="<?= e($pm['instructions'] ?? '') ?>"
+                      data-instructions-am="<?= e($pm['instructions_am'] ?? '') ?>"
+                      data-requires-ref="<?= (int)$pm['requires_reference'] ?>"
+                      data-requires-proof="<?= (int)$pm['requires_screenshot'] ?>">
+                <?= e(current_lang() === 'am' && !empty($pm['name_am']) ? $pm['name_am'] : $pm['name']) ?>
+              </option>
+            <?php endforeach; ?>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="invoice_id"><?= e(t('Select Invoice to Pay:', 'የሚከፈልበትን ደረሰኝ (Invoice) ይምረጡ:')) ?> *</label>
+          <select class="input" id="invoice_id" name="invoice_id" data-fill-amount="#amount" <?= $unpaidInvoices ? 'required' : 'disabled' ?>>
+            <?php if ($unpaidInvoices): ?>
+              <?php foreach ($unpaidInvoices as $uInv): ?>
+                <option value="<?= (int)$uInv['id'] ?>" data-balance="<?= e((string)(float)$uInv['balance']) ?>">
+                  <?= e($uInv['invoice_number']) ?> — <?= e(t('Balance:', 'ቀሪ:')) ?> <?= e($currency . ' ' . number_format((float)$uInv['balance'], 2)) ?>
+                </option>
+              <?php endforeach; ?>
+            <?php else: ?>
+              <option value=""><?= e(t('— No unpaid invoice issued yet —', '— እስካሁን ያልተከፈለ ደረሰኝ አልወጣም —')) ?></option>
+            <?php endif; ?>
+          </select>
+        </div>
+      </div>
+
+      <!-- Dynamic Garage Payment Method Details (CBE / Telebirr / Bank / Wallet) -->
+      <div id="method_details_box" class="pay-method-box mb3" hidden>
+        <div class="pay-method-box-head">
+          <span aria-hidden="true">🏦</span> <span id="method_box_title"><?= e(t('Selected Payment Method Details', 'የተመረጠው የክፍያ መንገድ ዝርዝር መረጃ')) ?></span>
+        </div>
+        <div id="method_box_account" class="pay-method-account"></div>
+        <div id="method_box_name" class="pay-method-name"></div>
+        <div id="method_box_instructions" class="pay-method-instructions"></div>
+      </div>
+
+      <?php $firstBalance = $unpaidInvoices ? (float) $unpaidInvoices[0]['balance'] : 0.0; ?>
+      <div class="grid-2">
+        <div class="field">
+          <label for="amount"><?= e(t('Amount Paid (ETB):', 'የተከፈለው መጠን (ብር):')) ?> *</label>
+          <input class="input" type="number" step="0.01" min="0.01" id="amount" name="amount" required value="<?= $firstBalance > 0 ? e(number_format($firstBalance, 2, '.', '')) : '' ?>" placeholder="0.00">
+        </div>
+        <div class="field">
+          <label for="transaction_reference"><?= e(t('Transaction Reference / ID:', 'የግብይት ቁጥር / ሪፈረንስ:')) ?> <span id="ref_required_asterisk">*</span></label>
+          <input class="input" type="text" id="transaction_reference" name="transaction_reference" required placeholder="<?= e(t('e.g. CBE FT26..., Telebirr Ref...', 'ምሳሌ: የCBE ወይም የቴሌብር ግብይት ቁጥር')) ?>">
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="transaction_date"><?= e(t('Transaction Date:', 'የግብይት ቀን:')) ?> *</label>
+          <input class="input" type="date" id="transaction_date" name="transaction_date" required value="<?= e(date('Y-m-d')) ?>" max="<?= e(date('Y-m-d')) ?>">
+        </div>
+        <div class="field">
+          <label for="sender_name"><?= e(t('Sender Full Name:', 'የላኪ ሙሉ ስም:')) ?> *</label>
+          <input class="input" type="text" id="sender_name" name="sender_name" required value="<?= e($user['full_name'] ?? '') ?>">
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="sender_phone"><?= e(t('Sender Phone Number:', 'የላኪ ስልክ ቁጥር:')) ?> *</label>
+          <input class="input" type="tel" id="sender_phone" name="sender_phone" required value="<?= e($customer['phone'] ?? '') ?>" placeholder="+251 9...">
+        </div>
+        <div class="field">
+          <label for="proof"><?= e(t('Payment Receipt / Screenshot:', 'የክፍያ ደረሰኝ / ስክሪንሾት:')) ?> <span id="proof_required_asterisk">*</span></label>
+          <input class="input" type="file" id="proof" name="proof" accept=".jpg,.jpeg,.png,.webp,.pdf" required>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="customer_notes"><?= e(t('Notes (Optional):', 'ተጨማሪ ማስታወሻ (አማራጭ):')) ?></label>
+        <input class="input" type="text" id="customer_notes" name="customer_notes" maxlength="500" placeholder="<?= e(t('Any note for the accountant/reception...', 'ለፋይናንስ ወይም ለአቀባበል የሚላክ ማስታወሻ...')) ?>">
+      </div>
+
+      <?php if (!$unpaidInvoices): ?>
+        <div class="alert alert-warn mb-3" role="status">
+          <?= e(t('Note: An unpaid invoice must be issued by Reception/Finance before submitting payment. You can preview all garage payment methods and prepare your transfer details above.', 'ማስታወሻ፦ ክፍያውን ከመላክዎ በፊት በአቀባበል/ፋይናንስ በኩል ያልተከፈለ ደረሰኝ (Invoice) መውጣት አለበት። ከላይ የጋራዡን የክፍያ መንገዶች ዝርዝር መመልከት ይችላሉ።')) ?>
+        </div>
+      <?php endif; ?>
+
+      <div class="mt-2">
+        <button type="submit" class="btn btn-primary"<?= $unpaidInvoices ? '' : ' disabled' ?>><?= e(t('Submit Payment for Verification', 'ክፍያውን ለማረጋገጫ ላክ')) ?></button>
+      </div>
+    </form>
   </div>
 
   <!-- Customer Payment Submissions & Live Status Tracking -->

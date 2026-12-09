@@ -40,7 +40,6 @@ $faqs = [
     <ul class="nav-menu-links" id="primary-navigation">
       <li><a href="<?= e(url('index.php')) ?>" class="nav-link"><?= e(t('Home', 'Home')) ?></a></li>
       <li><a href="<?= e(url('services.php')) ?>" class="nav-link"><?= e(t('Our Services', 'Our Services')) ?></a></li>
-      <li><a href="<?= e(url('videos.php')) ?>" class="nav-link"><?= e(t('Videos', 'Videos')) ?></a></li>
       <li><a href="<?= e(url('about.php')) ?>" class="nav-link active" aria-current="page"><?= e(t('About Us', 'About Us')) ?></a></li>
       <li><a href="<?= e(url('contact.php')) ?>" class="nav-link"><?= e(t('Contact', 'Contact')) ?></a></li>
     </ul>

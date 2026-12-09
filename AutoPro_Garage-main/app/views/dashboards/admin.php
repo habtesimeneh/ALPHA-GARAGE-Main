@@ -393,6 +393,154 @@ ui_header('Dashboard', 'dashboard');
 
 <?php if ($canPayments): $paymentTxLog = ManualPaymentService::recentTransactionLog(12); include APP_ROOT . '/app/views/partials/payment_transaction_log.php'; endif; ?>
 
+<?php if (can('videos.manage')): ?>
+<div class="card reveal-up card-interactive mb-4" id="admin-add-video">
+  <div class="card-head">
+    <div>
+      <h3><?= e(t('Add Promotional Video', 'የማስተዋወቂያ ቪዲዮ ጨምር')) ?></h3>
+      <span class="muted small"><?= e(t('Add a YouTube link or upload a workshop video to display automatically on the Home Page promotion card.', 'በዋናው ገጽ (Home Page) ላይ በራስ-ሰር የሚታይ የYouTube ሊንክ ወይም የጋራዥ ቪዲዮ ይጨምሩ።')) ?></span>
+    </div>
+    <div class="dashboard-actions-flex">
+      <a class="btn btn-ghost btn-sm" href="<?= e(url('videos/index.php')) ?>"><?= e(t('Manage All Videos', 'ሁሉንም ቪዲዮዎች አስተዳድር')) ?> &rsaquo;</a>
+    </div>
+  </div>
+  <form method="post" action="<?= e(url('videos/form.php')) ?>" enctype="multipart/form-data" data-validate novalidate>
+    <?= csrf_field() ?>
+    <div class="grid-2">
+      <div class="field">
+        <label for="dash_video_title"><?= e(t('Video Title', 'የቪዲዮ ርዕስ')) ?> *</label>
+        <input class="input" id="dash_video_title" name="title" type="text" maxlength="255" required placeholder="<?= e(t('e.g. Precision ECU Diagnostic Scan', 'ምሳሌ: የሞተር ዲያግኖስቲክ ፍተሻ')) ?>">
+      </div>
+      <div class="field">
+        <label for="dash_video_category"><?= e(t('Category', 'ምድብ')) ?> *</label>
+        <select class="input" id="dash_video_category" name="category">
+          <?php foreach (VideoService::CATEGORIES as $vCat): ?>
+            <option value="<?= e($vCat) ?>"><?= e(t($vCat, $vCat)) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="field">
+        <label for="dash_video_source"><?= e(t('Video Source', 'የቪዲዮ ምንጭ')) ?> *</label>
+        <select class="input" id="dash_video_source" name="source_type">
+          <option value="youtube"><?= e(t('YouTube Link', 'የYouTube ሊንክ')) ?></option>
+          <option value="upload"><?= e(t('Upload Video File (MP4/WebM)', 'ቪዲዮ ፋይል ጫን (MP4/WebM)')) ?></option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="dash_video_duration"><?= e(t('Duration (Optional)', 'ርዝመት (አማራጭ)')) ?></label>
+        <input class="input" id="dash_video_duration" name="duration" type="text" maxlength="32" placeholder="05:30">
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="field">
+        <label for="dash_youtube_url"><?= e(t('YouTube URL (if YouTube Link selected)', 'የYouTube ሊንክ')) ?></label>
+        <input class="input" id="dash_youtube_url" name="youtube_url" type="url" placeholder="https://www.youtube.com/watch?v=...">
+      </div>
+      <div class="field">
+        <label for="dash_video_file"><?= e(t('Video File (if Upload selected, max 50MB)', 'የቪዲዮ ፋይል (Upload ከመረጡ)')) ?></label>
+        <input class="input" id="dash_video_file" name="video_file" type="file" accept="video/mp4,video/webm,video/ogg,video/quicktime">
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="field">
+        <label for="dash_thumb_file"><?= e(t('Custom Thumbnail (Optional)', 'ምስል / Thumbnail (አማራጭ)')) ?></label>
+        <input class="input" id="dash_thumb_file" name="thumbnail_file" type="file" accept="image/jpeg,image/png,image/webp">
+      </div>
+      <div class="field">
+        <label for="dash_video_desc"><?= e(t('Short Description', 'አጭር መግለጫ')) ?></label>
+        <input class="input" id="dash_video_desc" name="description" type="text" maxlength="500" placeholder="<?= e(t('Describe what this video demonstrates...', 'ቪዲዮው ስለምን እንደሚያሳይ ይግለጹ...')) ?>">
+      </div>
+    </div>
+
+    <input type="hidden" name="is_published" value="1">
+    <div class="mt-2">
+      <button type="submit" class="btn btn-primary"><?= e(t('Publish Video to Home Page', 'ቪዲዮውን በHome Page ላይ ልቀቅ')) ?></button>
+    </div>
+  </form>
+</div>
+<?php endif; ?>
+
+<?php
+$adminPermissions = Database::all(
+    "SELECT p.module, p.code, p.label
+     FROM role_permissions rp
+     JOIN permissions p ON p.id = rp.permission_id
+     WHERE rp.role_id = ?
+     ORDER BY p.module ASC, p.id ASC",
+    [(int) $user['role_id']]
+);
+$permActionLinks = [
+    'dashboard.view'    => ['url' => 'dashboard.php',               'label' => 'Dashboard'],
+    'users.manage'      => ['url' => 'users/',                      'label' => 'Manage Users'],
+    'roles.manage'      => ['url' => 'users/roles.php',             'label' => 'Roles & Access'],
+    'settings.manage'   => ['url' => 'users/settings.php',          'label' => 'Garage Settings'],
+    'audit.view'        => ['url' => 'audit-logs/',                 'label' => 'Audit Logs'],
+    'sms.view_logs'     => ['url' => 'notifications/sms-logs.php',  'label' => 'SMS Audit Logs'],
+    'payments.methods'  => ['url' => 'payments/methods.php',        'label' => 'Bank & Telebirr'],
+    'payments.refund'   => ['url' => 'payments/refund.php',         'label' => 'Issue Refund'],
+    'payments.view'     => ['url' => 'payments/',                   'label' => 'Payments'],
+    'payments.verify'   => ['url' => 'payments/verification.php',   'label' => 'Verification Queue'],
+    'videos.view'       => ['url' => 'videos/',                     'label' => 'Video Management'],
+    'videos.manage'     => ['url' => 'videos/',                     'label' => 'Video Management'],
+    'reports.view'      => ['url' => 'reports/',                    'label' => 'Reports'],
+];
+?>
+<div class="card reveal-up card-interactive mb-4" id="admin-permissions">
+  <div class="card-head">
+    <div>
+      <h3><?= e(t('Administrator Permissions & Capabilities', 'የአስተዳዳሪ (Admin) ሙሉ ፈቃዶች እና ተግባራት')) ?></h3>
+      <span class="muted small"><?= e(t('All active permissions assigned to your Administrator role with direct quick-access links.', 'ለአስተዳዳሪ ሚና የተሰጡ ሁሉም ንቁ ፈቃዶች እና ቀጥታ መግቢያ ሊንኮች።')) ?></span>
+    </div>
+    <div class="dashboard-actions-flex">
+      <span class="badge badge-confirmed"><?= count($adminPermissions) ?> <?= e(t('active permissions', 'ንቁ ፈቃዶች')) ?></span>
+      <?php if (can('roles.manage')): ?>
+        <a class="btn btn-ghost btn-sm" href="<?= e(url('users/roles.php')) ?>"><?= e(t('Configure Roles', 'ሚናዎችን አስተካክል')) ?></a>
+      <?php endif; ?>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="table stack">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th><?= e(t('Module', 'ክፍል (Module)')) ?></th>
+          <th><?= e(t('Permission Code', 'የፈቃድ ኮድ')) ?></th>
+          <th><?= e(t('Capability Description', 'የተግባር መግለጫ')) ?></th>
+          <th><?= e(t('Action', 'ቀጥታ መግቢያ')) ?></th>
+        </tr>
+      </thead>
+      <tbody>
+        <?php if ($adminPermissions): ?>
+          <?php foreach ($adminPermissions as $idx => $perm):
+            $linkInfo = $permActionLinks[$perm['code']] ?? null;
+          ?>
+            <tr>
+              <td class="muted small"><?= ($idx + 1) ?></td>
+              <td><span class="badge"><?= e(ucfirst((string) $perm['module'])) ?></span></td>
+              <td class="mono"><strong><?= e($perm['code']) ?></strong></td>
+              <td><?= e(t($perm['label'], $perm['label'])) ?></td>
+              <td class="nowrap">
+                <?php if ($linkInfo): ?>
+                  <a class="btn btn-ghost btn-sm" href="<?= e(url($linkInfo['url'])) ?>"><?= e(t($linkInfo['label'], $linkInfo['label'])) ?> &rsaquo;</a>
+                <?php else: ?>
+                  <span class="muted small">—</span>
+                <?php endif; ?>
+              </td>
+            </tr>
+          <?php endforeach; ?>
+        <?php else: ?>
+          <tr><td colspan="5" class="empty"><?= e(t('No permissions assigned to this role.', 'ለዚህ ሚና የተሰጠ ፈቃድ የለም።')) ?></td></tr>
+        <?php endif; ?>
+      </tbody>
+    </table>
+  </div>
+</div>
+
 <p class="analytics-limit-note"><strong><?= e(t('Financial definitions (real records only):', 'Financial definitions (real records only):')) ?></strong> <?= e(t('Total Revenue = payments received minus refunds (collected cash). Total Expenses = manual expense ledger entries + inventory stock purchases (opening stock excluded). Net Profit/Loss is a cash-basis management estimate, not audited accrual profit. Pending Payments = outstanding invoice balances (invoiced amounts not yet collected). No sample or fabricated values are displayed.', 'Total Revenue = payments received minus refunds (collected cash). Total Expenses = manual expense ledger entries + inventory stock purchases (opening stock excluded). Net Profit/Loss is a cash-basis management estimate, not audited accrual profit. Pending Payments = outstanding invoice balances (invoiced amounts not yet collected). No sample or fabricated values are displayed.')) ?></p>
 </div><!-- /dashboard-data -->
 

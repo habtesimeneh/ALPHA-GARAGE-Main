@@ -382,7 +382,153 @@
 
     // 6. FAQ Accordion
     initFaqAccordion();
+
+    // 7. Home Promo Video Carousel (Auto-slide + Prev/Next + Inline Playback)
+    initPromoVideoCarousel();
   });
+
+  /* ==========================================================================
+     6. Promo Video Carousel (Inline Playback)
+     ========================================================================== */
+  function initPromoVideoCarousel() {
+    const carousel = document.getElementById('promo-video-carousel');
+    if (!carousel) return;
+
+    const slides = Array.from(carousel.querySelectorAll('.promo-video-card'));
+    if (!slides.length) return;
+
+    const dots = Array.from(carousel.querySelectorAll('.promo-dot'));
+    const prevBtn = document.getElementById('promo-prev-btn');
+    const nextBtn = document.getElementById('promo-next-btn');
+    const intervalMs = parseInt(carousel.getAttribute('data-auto-slide') || '6000', 10) || 6000;
+
+    let current = 0;
+    let isPlaying = false;
+    let timer = null;
+
+    // Save initial poster markup of each stage so switching slides restores it cleanly
+    slides.forEach((slide) => {
+      const stage = slide.querySelector('.promo-video-stage');
+      if (stage) {
+        slide._posterHtml = stage.innerHTML;
+      }
+    });
+
+    function resetStage(slide) {
+      const stage = slide.querySelector('.promo-video-stage');
+      if (!stage) return;
+      if (stage.classList.contains('is-playing') && typeof slide._posterHtml === 'string') {
+        stage.innerHTML = slide._posterHtml;
+        stage.classList.remove('is-playing');
+      }
+    }
+
+    function showSlide(index) {
+      const target = (index + slides.length) % slides.length;
+      isPlaying = false;
+      slides.forEach((slide, i) => {
+        if (i !== target) {
+          resetStage(slide);
+        }
+        const active = i === target;
+        slide.hidden = !active;
+        slide.classList.toggle('is-active', active);
+      });
+      dots.forEach((dot, i) => {
+        dot.classList.toggle('is-active', i === target);
+      });
+      current = target;
+    }
+
+    function playInline(slide) {
+      const stage = slide.querySelector('.promo-video-stage');
+      if (!stage || stage.classList.contains('is-playing')) return;
+
+      const sourceType = slide.getAttribute('data-source-type') || '';
+      const embedUrl = slide.getAttribute('data-embed-url') || '';
+      const streamUrl = slide.getAttribute('data-stream-url') || '';
+      const title = slide.getAttribute('data-title') || 'Alpha Garage Video';
+
+      stage.innerHTML = '';
+      stage.classList.add('is-playing');
+      isPlaying = true;
+      stopAutoSlide();
+
+      if (sourceType === 'youtube' && embedUrl) {
+        const sep = embedUrl.indexOf('?') === -1 ? '?' : '&';
+        const iframe = document.createElement('iframe');
+        iframe.src = embedUrl + sep + 'autoplay=1&rel=0';
+        iframe.title = title;
+        iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture';
+        iframe.allowFullscreen = true;
+        stage.appendChild(iframe);
+      } else if (streamUrl) {
+        const video = document.createElement('video');
+        video.src = streamUrl;
+        video.controls = true;
+        video.autoplay = true;
+        video.playsInline = true;
+        video.addEventListener('ended', () => {
+          isPlaying = false;
+          startAutoSlide();
+        });
+        stage.appendChild(video);
+      }
+    }
+
+    function startAutoSlide() {
+      if (slides.length <= 1 || isPlaying) return;
+      stopAutoSlide();
+      timer = setInterval(() => {
+        if (!document.hidden && !isPlaying) {
+          showSlide(current + 1);
+        }
+      }, intervalMs);
+    }
+
+    function stopAutoSlide() {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+    }
+
+    slides.forEach((slide) => {
+      slide.addEventListener('click', (e) => {
+        const trigger = e.target.closest('[data-inline-play]');
+        if (!trigger) return;
+        e.preventDefault();
+        playInline(slide);
+      });
+    });
+
+    if (prevBtn) {
+      prevBtn.addEventListener('click', () => {
+        showSlide(current - 1);
+        startAutoSlide();
+      });
+    }
+    if (nextBtn) {
+      nextBtn.addEventListener('click', () => {
+        showSlide(current + 1);
+        startAutoSlide();
+      });
+    }
+    dots.forEach((dot) => {
+      dot.addEventListener('click', () => {
+        const idx = parseInt(dot.getAttribute('data-goto-slide') || '0', 10) || 0;
+        showSlide(idx);
+        startAutoSlide();
+      });
+    });
+
+    carousel.addEventListener('mouseenter', stopAutoSlide);
+    carousel.addEventListener('mouseleave', () => {
+      if (!isPlaying) startAutoSlide();
+    });
+
+    startAutoSlide();
+  }
 
   /* ==========================================================================
      5. FAQ Accordion Component

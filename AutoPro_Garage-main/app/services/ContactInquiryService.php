@@ -23,7 +23,7 @@ final class ContactInquiryService
 
     public static function create(array $data): int
     {
-        return Database::insert(
+        $id = Database::insert(
             'INSERT INTO contact_inquiries (name, email, phone, channel, subject, message, ip_address) VALUES (?, ?, ?, ?, ?, ?, ?)',
             [
                 $data['name'],
@@ -35,5 +35,13 @@ final class ContactInquiryService
                 client_ip(),
             ]
         );
+
+        try {
+            MailService::sendContactNotification($data);
+        } catch (Throwable $e) {
+            app_log('Contact inquiry email notification failed: ' . $e->getMessage());
+        }
+
+        return $id;
     }
 }

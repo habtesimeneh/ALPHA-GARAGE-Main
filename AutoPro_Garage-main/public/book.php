@@ -270,7 +270,6 @@ $customerBookings = Database::all(
     <nav class="nav-links">
       <a href="<?= e(url('index.php')) ?>"><?= e(t('Home', 'Home')) ?></a>
       <a href="<?= e(url('services.php')) ?>"><?= e(t('Services', 'Services')) ?></a>
-      <a href="<?= e(url('videos.php')) ?>"><?= e(t('Videos', 'Videos')) ?></a>
       <a href="<?= e(url('contact.php')) ?>"><?= e(t('Contact', 'Contact')) ?></a>
       <a href="<?= e(url('customer.php')) ?>"><?= e(t('My Dashboard', 'My Dashboard')) ?></a>
       <a href="<?= e(url('book.php')) ?>" class="active"><?= e(t('Book Service', 'Book Service')) ?></a>

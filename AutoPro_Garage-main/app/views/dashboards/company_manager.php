@@ -386,6 +386,133 @@ page_header(
   </div>
 </div>
 
+<?php if ($canFinancial):
+  $txDateRaw = is_string($_GET['tx_date'] ?? null) ? trim($_GET['tx_date']) : '';
+  $txDate = preg_match('/^\d{4}-\d{2}-\d{2}$/', $txDateRaw) ? $txDateRaw : $today->format('Y-m-d');
+  $dailyReport = ManualPaymentService::dailyTransactionReport($txDate);
+  $dSum = $dailyReport['summary'];
+  $dMethods = $dailyReport['by_method'];
+  $dRows = $dailyReport['transactions'];
+?>
+<div class="card reveal-up card-interactive mb-4" id="daily-transaction-report">
+  <div class="card-head">
+    <div>
+      <h3><?= e(t('Daily Transaction Report (Read-Only)', 'ዕለታዊ የግብይት ሪፖርት (ለክትትል)')) ?></h3>
+      <span class="muted small"><?= e(t('Executive daily oversight of all collected payments, refunds, expenses, and online payment submissions for', 'ለተመረጠው ቀን የተሰበሰቡ ክፍያዎች፣ ተመላሾች፣ ወጪዎች እና የኦንላይን ክፍያ ማስገቢያዎች ሙሉ ሪፖርት')) ?> <strong><?= e(fmt_date($txDate)) ?></strong></span>
+    </div>
+    <form method="get" action="<?= e(url('dashboard.php')) ?>#daily-transaction-report" class="dashboard-actions-flex" data-no-loader>
+      <?php if (!empty($_GET['range'])): ?><input type="hidden" name="range" value="<?= e((string) $_GET['range']) ?>"><?php endif; ?>
+      <?php if (!empty($_GET['period'])): ?><input type="hidden" name="period" value="<?= e((string) $_GET['period']) ?>"><?php endif; ?>
+      <input class="input" type="date" name="tx_date" value="<?= e($txDate) ?>" max="<?= e($today->format('Y-m-d')) ?>" aria-label="<?= e(t('Report date', 'የሪፖርት ቀን')) ?>">
+      <button type="submit" class="btn btn-primary btn-sm"><?= e(t('View Day', 'ቀኑን አሳይ')) ?></button>
+      <?php if ($txDate !== $today->format('Y-m-d')): ?>
+        <a class="btn btn-ghost btn-sm" href="<?= e(url('dashboard.php#daily-transaction-report')) ?>"><?= e(t('Today', 'ዛሬ')) ?></a>
+      <?php endif; ?>
+    </form>
+  </div>
+
+  <div class="kpi-grid mb-3">
+    <div class="kpi">
+      <span class="kpi-label"><?= e(t('Daily Collected', 'የዕለቱ ገቢ ክፍያ')) ?></span>
+      <strong class="kpi-val text-green"><?= e(money((string) $dSum['payments_total'])) ?></strong>
+      <span class="kpi-sub"><?= (int) $dSum['payments_count'] ?> <?= e(t('payment(s)', 'ክፍያዎች')) ?></span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label"><?= e(t('Daily Refunds', 'የዕለቱ ተመላሽ')) ?></span>
+      <strong class="kpi-val text-red"><?= e(money((string) $dSum['refunds_total'])) ?></strong>
+      <span class="kpi-sub"><?= (int) $dSum['refunds_count'] ?> <?= e(t('refund(s)', 'ተመላሾች')) ?></span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label"><?= e(t('Net Cash Collected', 'የተጣራ የዕለቱ ገቢ')) ?></span>
+      <strong class="kpi-val"><?= e(money((string) $dSum['net_collected'])) ?></strong>
+      <span class="kpi-sub"><?= e(t('Payments minus refunds', 'ከተመላሽ በኋላ የተጣራ')) ?></span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label"><?= e(t('Daily Expenses', 'የዕለቱ ወጪ')) ?></span>
+      <strong class="kpi-val"><?= e(money((string) $dSum['expenses_total'])) ?></strong>
+      <span class="kpi-sub"><?= (int) $dSum['expenses_count'] ?> <?= e(t('expense entry(s)', 'ወጪዎች')) ?></span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label"><?= e(t('Pending Online Proofs', 'ማረጋገጫ የሚጠብቁ')) ?></span>
+      <strong class="kpi-val"><?= (int) $dSum['pending_count'] ?></strong>
+      <span class="kpi-sub"><?= e(money((string) $dSum['pending_total'])) ?></span>
+    </div>
+  </div>
+
+  <?php if (!empty($dMethods)): ?>
+    <div class="mb-3">
+      <span class="muted small"><strong><?= e(t('By Payment Method:', 'በክፍያ መንገድ:')) ?></strong></span>
+      <?php foreach ($dMethods as $dm): ?>
+        <span class="badge badge-confirmed">
+          <?= e($dm['method_name']) ?>: <?= e(money((string) ((float) $dm['paid_total'] - (float) $dm['refund_total']))) ?> (<?= (int) $dm['tx_count'] ?>)
+        </span>
+      <?php endforeach; ?>
+    </div>
+  <?php endif; ?>
+
+  <div class="table-wrap">
+    <table class="table stack">
+      <thead>
+        <tr>
+          <th><?= e(t('Time', 'ሰዓት')) ?></th>
+          <th><?= e(t('Tx / Receipt #', 'የግብይት / ደረሰኝ ቁጥር')) ?></th>
+          <th><?= e(t('Invoice', 'ደረሰኝ')) ?></th>
+          <th><?= e(t('Customer', 'ደንበኛ')) ?></th>
+          <th><?= e(t('Method & Reference', 'መንገድ እና ሪፈረንስ')) ?></th>
+          <th><?= e(t('Status', 'ሁኔታ')) ?></th>
+          <th class="num"><?= e(t('Amount', 'መጠን')) ?></th>
+          <th><?= e(t('Recorded / Verified By', 'የመዘገበው / ያረጋገጠው')) ?></th>
+        </tr>
+      </thead>
+      <tbody>
+        <?php if (!empty($dRows)): ?>
+          <?php foreach ($dRows as $tx):
+            $status = (string) ($tx['status'] ?? '');
+            $isRefund = ($tx['tx_type'] ?? '') === 'refund';
+            $badgeCls = match ($status) {
+                'paid' => 'badge-confirmed',
+                'refunded' => 'badge-refunded',
+                'rejected' => 'badge-cancelled',
+                default => 'badge-pending',
+            };
+            $statusLabel = match ($status) {
+                'paid' => t('Settled', 'ተከፍሏል'),
+                'refunded' => t('Refunded', 'ተመላሽ'),
+                'pending_verification' => t('Pending Verification', 'ማረጋገጫ ይጠብቃል'),
+                'under_review' => t('Under Review', 'በግምገማ ላይ'),
+                'rejected' => t('Rejected', 'ውድቅ ተደርጓል'),
+                default => $status,
+            };
+          ?>
+            <tr>
+              <td class="nowrap small"><?= e(fmt_datetime($tx['tx_time'])) ?></td>
+              <td class="mono nowrap"><strong><?= e($tx['tx_code']) ?></strong></td>
+              <td class="mono"><?= e($tx['invoice_number']) ?></td>
+              <td><?= e($tx['customer_name']) ?></td>
+              <td>
+                <strong><?= e($tx['method_name']) ?></strong>
+                <?php if (!empty($tx['tx_reference'])): ?>
+                  <div class="muted small mono"><?= e($tx['tx_reference']) ?></div>
+                <?php endif; ?>
+              </td>
+              <td><?= badge($statusLabel, $badgeCls) ?></td>
+              <td class="num nowrap">
+                <strong class="<?= $isRefund ? 'text-red' : 'text-green' ?>">
+                  <?= $isRefund ? '−' : '' ?><?= e($currency . ' ' . number_format((float) $tx['amount'], 2)) ?>
+                </strong>
+              </td>
+              <td class="small"><?= e($tx['actor_name'] ?: '—') ?></td>
+            </tr>
+          <?php endforeach; ?>
+        <?php else: ?>
+          <tr><td colspan="8" class="empty"><?= e(t('No payment transactions recorded on this date.', 'በዚህ ቀን የተመዘገበ የክፍያ ግብይት የለም።')) ?></td></tr>
+        <?php endif; ?>
+      </tbody>
+    </table>
+  </div>
+</div>
+<?php endif; ?>
+
 <?php if ($canPerformance): ?>
 <div class="card">
   <div class="card-head">

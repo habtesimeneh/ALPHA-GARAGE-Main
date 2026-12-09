@@ -293,15 +293,34 @@ final class ManualPaymentService
             throw new DomainException('Transaction reference number is required.');
         }
 
-        // Application-Level Duplicate Reference Check
+        // Application-Level Duplicate Reference Check (against submissions & settled payments)
         if ($txRef !== '') {
-            $dupCount = (int) Database::value(
+            $normRef = strtoupper(trim($txRef));
+            $dupSub = (int) Database::value(
                 "SELECT COUNT(*) FROM payment_submissions
-                 WHERE payment_method_id = ? AND transaction_reference = ? AND status IN ('pending_verification', 'under_review', 'verified')",
-                [$methodId, $txRef]
+                 WHERE UPPER(TRIM(transaction_reference)) = ?
+                   AND status IN ('pending_verification', 'under_review', 'verified')",
+                [$normRef]
             );
-            if ($dupCount > 0) {
-                throw new DomainException('This transaction reference has already been submitted for verification.');
+            $dupLedger = (int) Database::value(
+                "SELECT COUNT(*) FROM payments
+                 WHERE reference IS NOT NULL AND reference <> '' AND UPPER(TRIM(reference)) = ?",
+                [$normRef]
+            );
+            if ($dupSub > 0 || $dupLedger > 0) {
+                AuditLogger::logSafe(
+                    'duplicate_payment_reference_blocked',
+                    'payment_submissions',
+                    (int) $inv['id'],
+                    null,
+                    [
+                        'invoice' => $inv['invoice_number'],
+                        'method_id' => $methodId,
+                        'reference' => $txRef,
+                        'customer_id' => $inv['customer_id'],
+                    ]
+                );
+                throw new DomainException('This transaction reference / ID has already been used. Duplicate transaction IDs are not allowed.');
             }
         }
 
@@ -331,6 +350,7 @@ final class ManualPaymentService
         $proofPath = null;
         $proofMime = null;
         $proofSize = null;
+        $proofHash = null;
 
         $hasFile = $file && !empty($file['tmp_name']) && is_uploaded_file($file['tmp_name']);
         if ($file && !empty($file['tmp_name']) && file_exists($file['tmp_name']) && (PHP_SAPI === 'cli' || is_uploaded_file($file['tmp_name']))) {
@@ -353,6 +373,58 @@ final class ManualPaymentService
 
             if (!isset(self::ALLOWED_MIME_TYPES[$mime])) {
                 throw new DomainException('Invalid file type (' . $mime . '). Allowed formats: JPG, PNG, WEBP, PDF.');
+            }
+
+            // Duplicate Screenshot / Proof File Check (SHA-256 against active/verified submissions & audit logs)
+            $proofHash = hash_file('sha256', $file['tmp_name']) ?: null;
+            if ($proofHash !== null) {
+                $sameSizeRows = Database::all(
+                    "SELECT id, submission_number, proof_file_path
+                     FROM payment_submissions
+                     WHERE proof_file_size = ?
+                       AND proof_file_path IS NOT NULL
+                       AND status IN ('pending_verification', 'under_review', 'verified')",
+                    [(int) $file['size']]
+                );
+                $duplicateProof = false;
+                foreach ($sameSizeRows as $sr) {
+                    $existingFile = self::getProofFullPath((string) $sr['proof_file_path']);
+                    if (is_file($existingFile)) {
+                        $existingHash = hash_file('sha256', $existingFile);
+                        if (is_string($existingHash) && hash_equals($proofHash, $existingHash)) {
+                            $duplicateProof = true;
+                            break;
+                        }
+                    }
+                }
+                if (!$duplicateProof) {
+                    $auditDup = (int) Database::value(
+                        "SELECT COUNT(*) FROM audit_logs a
+                         LEFT JOIN payment_submissions ps ON ps.id = a.record_id AND a.module_name = 'payment_submissions'
+                         WHERE a.action_type = 'payment_submission_created'
+                           AND a.new_value LIKE ?
+                           AND (ps.id IS NULL OR ps.status IN ('pending_verification', 'under_review', 'verified'))",
+                        ['%"proof_sha256":"' . $proofHash . '"%']
+                    );
+                    if ($auditDup > 0) {
+                        $duplicateProof = true;
+                    }
+                }
+                if ($duplicateProof) {
+                    AuditLogger::logSafe(
+                        'duplicate_payment_proof_blocked',
+                        'payment_submissions',
+                        (int) $inv['id'],
+                        null,
+                        [
+                            'invoice' => $inv['invoice_number'],
+                            'method_id' => $methodId,
+                            'proof_sha256' => $proofHash,
+                            'customer_id' => $inv['customer_id'],
+                        ]
+                    );
+                    throw new DomainException('This payment screenshot or receipt has already been submitted before. Duplicate screenshots are not allowed.');
+                }
             }
 
             $ext = self::ALLOWED_MIME_TYPES[$mime];
@@ -391,7 +463,7 @@ final class ManualPaymentService
         // Atomic Transaction with DB-level active reference lock
         $submissionId = (int) Database::transaction(function () use (
             $inv, $customerId, $methodId, $cents, $txRef, $txDate, $txTime,
-            $senderName, $senderPhone, $proofPath, $proofMime, $proofSize, $customerNotes,
+            $senderName, $senderPhone, $proofPath, $proofMime, $proofSize, $proofHash, $customerNotes,
             $snapPname, $snapPnameAm, $snapAname, $snapAnum, $snapPhone, $snapInst, $snapInstAm
         ) {
             $placeholder = 'SUB-TEMP-' . bin2hex(random_bytes(6));
@@ -457,6 +529,7 @@ final class ManualPaymentService
                     'amount' => from_cents($cents),
                     'method_id' => $methodId,
                     'reference' => $txRef,
+                    'proof_sha256' => $proofHash,
                     'customer_id' => $inv['customer_id']
                 ]
             );
@@ -1081,5 +1154,152 @@ final class ManualPaymentService
         } catch (Throwable $e) {
             return Database::all($ledgerSql . " ORDER BY p.paid_at DESC, p.id DESC LIMIT {$limit}");
         }
+    }
+
+    /**
+     * Executive Daily Transaction Report for a specific calendar date (YYYY-MM-DD).
+     * Used by Company Manager dashboard for read-only daily financial oversight.
+     *
+     * @return array<string, mixed>
+     */
+    public static function dailyTransactionReport(string $date): array
+    {
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+            $date = date('Y-m-d');
+        }
+        $start = $date . ' 00:00:00';
+        $end   = date('Y-m-d 00:00:00', strtotime($date . ' +1 day'));
+
+        $ledgerSummary = Database::one(
+            "SELECT
+                SUM(CASE WHEN kind = 'payment' THEN 1 ELSE 0 END) AS payments_count,
+                COALESCE(SUM(CASE WHEN kind = 'payment' THEN amount ELSE 0 END), 0) AS payments_total,
+                SUM(CASE WHEN kind = 'refund' THEN 1 ELSE 0 END) AS refunds_count,
+                COALESCE(SUM(CASE WHEN kind = 'refund' THEN amount ELSE 0 END), 0) AS refunds_total
+             FROM payments
+             WHERE paid_at >= ? AND paid_at < ?",
+            [$start, $end]
+        ) ?: ['payments_count' => 0, 'payments_total' => 0, 'refunds_count' => 0, 'refunds_total' => 0];
+
+        $payTotal    = (float) ($ledgerSummary['payments_total'] ?? 0);
+        $refundTotal = (float) ($ledgerSummary['refunds_total'] ?? 0);
+
+        $pendingSummary = ['pending_count' => 0, 'pending_total' => 0.0];
+        try {
+            $psRow = Database::one(
+                "SELECT COUNT(*) AS pending_count, COALESCE(SUM(amount), 0) AS pending_total
+                 FROM payment_submissions
+                 WHERE created_at >= ? AND created_at < ?
+                   AND status IN ('pending_verification', 'under_review')",
+                [$start, $end]
+            );
+            if ($psRow) {
+                $pendingSummary = [
+                    'pending_count' => (int) ($psRow['pending_count'] ?? 0),
+                    'pending_total' => (float) ($psRow['pending_total'] ?? 0),
+                ];
+            }
+        } catch (Throwable $e) {
+            // Optional table
+        }
+
+        $expenseSummary = ['expenses_count' => 0, 'expenses_total' => 0.0];
+        try {
+            $exRow = Database::one(
+                "SELECT COUNT(*) AS expenses_count, COALESCE(SUM(amount), 0) AS expenses_total
+                 FROM expenses
+                 WHERE expense_date = ?",
+                [$date]
+            );
+            if ($exRow) {
+                $expenseSummary = [
+                    'expenses_count' => (int) ($exRow['expenses_count'] ?? 0),
+                    'expenses_total' => (float) ($exRow['expenses_total'] ?? 0),
+                ];
+            }
+        } catch (Throwable $e) {
+            // Optional table
+        }
+
+        $byMethod = Database::all(
+            "SELECT
+                method AS method_name,
+                COUNT(*) AS tx_count,
+                COALESCE(SUM(CASE WHEN kind = 'payment' THEN amount ELSE 0 END), 0) AS paid_total,
+                COALESCE(SUM(CASE WHEN kind = 'refund' THEN amount ELSE 0 END), 0) AS refund_total
+             FROM payments
+             WHERE paid_at >= ? AND paid_at < ?
+             GROUP BY method
+             ORDER BY paid_total DESC, method ASC",
+            [$start, $end]
+        );
+
+        $ledgerRowsSql = "SELECT
+                'ledger' AS source,
+                p.id AS record_id,
+                p.receipt_number AS tx_code,
+                p.kind AS tx_type,
+                CASE WHEN p.kind = 'refund' THEN 'refunded' ELSE 'paid' END AS status,
+                p.method AS method_name,
+                p.reference AS tx_reference,
+                p.amount,
+                i.invoice_number,
+                c.full_name AS customer_name,
+                COALESCE(u.full_name, 'System') AS actor_name,
+                p.paid_at AS tx_time
+            FROM payments p
+            JOIN invoices i ON i.id = p.invoice_id
+            JOIN customers c ON c.id = i.customer_id
+            LEFT JOIN users u ON u.id = p.recorded_by
+            WHERE p.paid_at >= ? AND p.paid_at < ?";
+
+        try {
+            $transactions = Database::all(
+                "($ledgerRowsSql)
+                UNION ALL
+                (SELECT
+                    'submission' AS source,
+                    ps.id AS record_id,
+                    ps.submission_number AS tx_code,
+                    'submission' AS tx_type,
+                    ps.status AS status,
+                    pm.name AS method_name,
+                    ps.transaction_reference AS tx_reference,
+                    ps.amount,
+                    i.invoice_number,
+                    c.full_name AS customer_name,
+                    COALESCE(rv.full_name, ps.sender_name, 'Customer') AS actor_name,
+                    ps.created_at AS tx_time
+                FROM payment_submissions ps
+                JOIN invoices i ON i.id = ps.invoice_id
+                JOIN customers c ON c.id = i.customer_id
+                JOIN payment_methods pm ON pm.id = ps.payment_method_id
+                LEFT JOIN users rv ON rv.id = ps.reviewer_id
+                WHERE ps.created_at >= ? AND ps.created_at < ?
+                  AND ps.status IN ('pending_verification', 'under_review', 'rejected'))
+                ORDER BY tx_time DESC, record_id DESC
+                LIMIT 50",
+                [$start, $end, $start, $end]
+            );
+        } catch (Throwable $e) {
+            $transactions = Database::all($ledgerRowsSql . " ORDER BY p.paid_at DESC, p.id DESC LIMIT 50", [$start, $end]);
+        }
+
+        return [
+            'date' => $date,
+            'summary' => [
+                'payments_count' => (int) ($ledgerSummary['payments_count'] ?? 0),
+                'payments_total' => $payTotal,
+                'refunds_count'  => (int) ($ledgerSummary['refunds_count'] ?? 0),
+                'refunds_total'  => $refundTotal,
+                'net_collected'  => $payTotal - $refundTotal,
+                'pending_count'  => $pendingSummary['pending_count'],
+                'pending_total'  => $pendingSummary['pending_total'],
+                'expenses_count' => $expenseSummary['expenses_count'],
+                'expenses_total' => $expenseSummary['expenses_total'],
+            ],
+            'by_method'    => $byMethod,
+            'transactions' => $transactions,
+        ];
     }
 }

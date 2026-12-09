@@ -18,6 +18,13 @@ try {
     $serviceCatalogError = true;
 }
 
+$promoVideos = [];
+try {
+    $promoVideos = VideoService::all(true);
+} catch (Throwable $e) {
+    app_log('Public promo videos query failed: ' . $e->getMessage());
+}
+
 // Background images for luxury automotive slider
 $sliderImages = [
     'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=2000&q=80',
@@ -94,7 +101,6 @@ $serviceImageForCategory = static function (string $category): string {
       <li><a href="<?= e(url('services.php')) ?>" class="nav-link"><?= e(t('Our Services', 'Our Services')) ?></a></li>
       <li><a href="#how-it-works" class="nav-link"><?= e(t('How It Works', 'How It Works')) ?></a></li>
       <li><a href="<?= e(url('about.php')) ?>" class="nav-link"><?= e(t('About & FAQ', 'About & FAQ')) ?></a></li>
-      <li><a href="<?= e(url('videos.php')) ?>" class="nav-link"><?= e(t('Videos', 'Videos')) ?></a></li>
       <li><a href="#contact" class="nav-link"><?= e(t('Contact', 'Contact')) ?></a></li>
       <?php if (!current_user()): ?>
         <li class="mobile-nav-login"><a href="<?= e(url('login.php')) ?>" class="nav-link"><?= e(t('Client sign in', 'Client sign in')) ?></a></li>
@@ -399,6 +405,78 @@ $serviceImageForCategory = static function (string $category): string {
         <p class="feature-desc"><?= e(t('Use your account to follow your appointment and service information in one place.', 'Use your account to follow your appointment and service information in one place.')) ?></p>
       </div>
     </div>
+  </div>
+</section>
+
+<!-- -----------------------------------------------------------------------
+     Section 4B: Video Promotion Carousel (Inline Playback)
+     ----------------------------------------------------------------------- -->
+<section id="video-promotion" class="section promo-video-section">
+  <div class="container">
+    <div class="section-header reveal-up">
+      <span class="section-eyebrow"><?= e(t('Workshop Showcase', 'የጋራዥ ማሳያ ቪዲዮዎች')) ?></span>
+      <h2 class="section-title"><?= e(t('See Alpha Garage in Action', 'አልፋ ጋራዥ በተግባር ይመልከቱ')) ?></h2>
+      <p class="section-desc"><?= e(t('Watch our workshop highlights, diagnostic checks, and vehicle care demonstrations right here.', 'የጥገና ሥራዎቻችንን እና የአገልግሎት ማሳያ ቪዲዮዎችን እዚሁ በቀጥታ ይመልከቱ።')) ?></p>
+    </div>
+
+    <?php if (!empty($promoVideos)): ?>
+      <div class="promo-carousel" id="promo-video-carousel" data-auto-slide="6000">
+        <div class="promo-carousel-track" id="promo-carousel-track">
+          <?php foreach ($promoVideos as $vIdx => $pv): ?>
+            <article class="promo-video-card<?= $vIdx === 0 ? ' is-active' : '' ?>"
+                     data-slide-index="<?= (int) $vIdx ?>"
+                     data-source-type="<?= e($pv['source_type']) ?>"
+                     data-embed-url="<?= e($pv['embed_url'] ?? '') ?>"
+                     data-stream-url="<?= e($pv['stream_url'] ?? '') ?>"
+                     data-title="<?= e($pv['title']) ?>"
+                     <?= $vIdx === 0 ? '' : 'hidden' ?>>
+              <div class="promo-video-stage" data-inline-play title="<?= e(t('Play video', 'ቪዲዮውን አጫውት')) ?>">
+                <?php if (!empty($pv['thumbnail_url'])): ?>
+                  <img class="promo-video-thumb" src="<?= e($pv['thumbnail_url']) ?>" alt="<?= e($pv['title']) ?>" loading="lazy">
+                <?php else: ?>
+                  <div class="promo-video-fallback">&#127916;</div>
+                <?php endif; ?>
+                <span class="promo-cat-badge"><?= e(t($pv['category'], $pv['category'])) ?></span>
+                <?php if (!empty($pv['duration'])): ?>
+                  <span class="promo-dur-badge"><?= e($pv['duration']) ?></span>
+                <?php endif; ?>
+                <button type="button" class="promo-play-btn" data-inline-play aria-label="<?= e(t('Play video', 'ቪዲዮውን አጫውት')) ?>: <?= e($pv['title']) ?>">
+                  <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>
+                </button>
+              </div>
+              <div class="promo-video-info">
+                <span class="promo-source-pill"><?= $pv['source_type'] === 'youtube' ? 'YouTube' : e(t('Workshop Video', 'የጋራዥ ቪዲዮ')) ?></span>
+                <h3 class="promo-video-title"><?= e($pv['title']) ?></h3>
+                <p class="promo-video-desc"><?= e($pv['description'] ?: t('Watch our certified technicians and workshop service highlights.', 'የባለሙያዎቻችንን የጥገና እና የአገልግሎት ሂደት ይመልከቱ።')) ?></p>
+                <div class="promo-video-actions">
+                  <button type="button" class="btn-hero-primary btn-hero-compact" data-inline-play>
+                    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>
+                    <span><?= e(t('Play Here', 'እዚሁ አጫውት')) ?></span>
+                  </button>
+                  <span class="promo-slide-counter"><?= ($vIdx + 1) ?> / <?= count($promoVideos) ?></span>
+                </div>
+              </div>
+            </article>
+          <?php endforeach; ?>
+        </div>
+
+        <?php if (count($promoVideos) > 1): ?>
+          <div class="promo-carousel-controls">
+            <button type="button" class="promo-nav-btn" id="promo-prev-btn" aria-label="<?= e(t('Previous video', 'ቀዳሚ ቪዲዮ')) ?>">&lsaquo; <?= e(t('Previous', 'ቀዳሚ')) ?></button>
+            <div class="promo-dots" role="tablist" aria-label="<?= e(t('Video slides', 'የቪዲዮ ስላይዶች')) ?>">
+              <?php foreach ($promoVideos as $dIdx => $pv): ?>
+                <button type="button" class="promo-dot<?= $dIdx === 0 ? ' is-active' : '' ?>" data-goto-slide="<?= (int) $dIdx ?>" aria-label="<?= e(t('Slide', 'ስላይድ')) ?> <?= ($dIdx + 1) ?>"></button>
+              <?php endforeach; ?>
+            </div>
+            <button type="button" class="promo-nav-btn" id="promo-next-btn" aria-label="<?= e(t('Next video', 'ቀጣይ ቪዲዮ')) ?>"><?= e(t('Next', 'ቀጣይ')) ?> &rsaquo;</button>
+          </div>
+        <?php endif; ?>
+      </div>
+    <?php else: ?>
+      <div class="promo-video-empty">
+        <p><?= e(t('Promotional workshop videos added by the administrator will appear here automatically.', 'በአስተዳዳሪው የሚጨመሩ የማስተዋወቂያ ቪዲዮዎች እዚህ በራስ-ሰር ይታያሉ።')) ?></p>
+      </div>
+    <?php endif; ?>
   </div>
 </section>
 

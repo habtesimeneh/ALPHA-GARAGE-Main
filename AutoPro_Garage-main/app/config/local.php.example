@@ -16,6 +16,15 @@ return [
     // GMS_APP_URL overrides this value.
     'app_url' => 'https://garage.example.com',
 
+    // Optional EmailJS REST API transport. EMAILJS_* environment variables override these values.
+    'emailjs' => [
+        'service_id'        => '', // e.g. 'service_xxxxxxx'
+        'template_id'       => '', // Default/Contact & Notification template ID (e.g. 'template_xxxxxxx')
+        'reset_template_id' => '', // Optional dedicated Password Reset template ID (falls back to template_id if empty)
+        'public_key'        => '', // EmailJS Public Key (user_id)
+        'private_key'       => '', // EmailJS Private Key (accessToken, required if non-browser API is restricted)
+    ],
+
     // Optional mail transport. SMTP_* environment variables override these values.
     'mail' => [
         'host'       => 'smtp.example.com',

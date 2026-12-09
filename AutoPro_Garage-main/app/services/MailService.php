@@ -11,11 +11,15 @@ final class MailService
     public static function config(): array
     {
         $local = [];
+        $emailjs = [];
         $localFile = APP_ROOT . '/app/config/local.php';
         if (is_file($localFile)) {
             $c = (array) require $localFile;
             if (isset($c['mail'])) {
                 $local = (array) $c['mail'];
+            }
+            if (isset($c['emailjs'])) {
+                $emailjs = (array) $c['emailjs'];
             }
         }
 
@@ -37,6 +41,13 @@ final class MailService
             'from_email' => $fromEmail,
             'from_name'  => (string) (getenv('SMTP_FROM_NAME') ?: ($local['from_name'] ?? 'Alpha Garage')),
             'encryption' => $encryption, // 'tls', 'ssl', or 'none'
+            'emailjs'    => [
+                'service_id'        => trim((string) (getenv('EMAILJS_SERVICE_ID') ?: ($emailjs['service_id'] ?? ''))),
+                'template_id'       => trim((string) (getenv('EMAILJS_TEMPLATE_ID') ?: ($emailjs['template_id'] ?? ''))),
+                'reset_template_id' => trim((string) (getenv('EMAILJS_RESET_TEMPLATE_ID') ?: ($emailjs['reset_template_id'] ?? ''))),
+                'public_key'        => trim((string) (getenv('EMAILJS_PUBLIC_KEY') ?: ($emailjs['public_key'] ?? ''))),
+                'private_key'       => trim((string) (getenv('EMAILJS_PRIVATE_KEY') ?: ($emailjs['private_key'] ?? ''))),
+            ],
         ];
     }
 
@@ -60,12 +71,27 @@ final class MailService
      *
      * @return array{ok: bool, transport: string, message: string, error?: string, file?: string}
      */
-    public static function send(string $toEmail, string $toName, string $subject, string $htmlBody, string $textBody = ''): array
+    public static function send(string $toEmail, string $toName, string $subject, string $htmlBody, string $textBody = '', array $extraTemplateParams = []): array
     {
         $cfg = self::config();
         $error = '';
 
-        // If SMTP credentials are fully provided, attempt SMTP socket delivery
+        // 1. If EmailJS credentials are provided, attempt EmailJS REST API delivery
+        $ejs = $cfg['emailjs'] ?? [];
+        $templateOverride = trim((string) ($extraTemplateParams['_template_id'] ?? ''));
+        unset($extraTemplateParams['_template_id']);
+        $effectiveTemplateId = $templateOverride !== '' ? $templateOverride : ($ejs['template_id'] ?? '');
+        if (!empty($ejs['service_id']) && $effectiveTemplateId !== '' && !empty($ejs['public_key'])) {
+            try {
+                self::sendViaEmailJs($cfg, $toEmail, $toName, $subject, $htmlBody, $textBody, $extraTemplateParams, $effectiveTemplateId);
+                return ['ok' => true, 'transport' => 'emailjs', 'message' => 'Email sent successfully via EmailJS.'];
+            } catch (Throwable $e) {
+                $error = $e->getMessage();
+                app_log('EmailJS delivery error: ' . $error);
+            }
+        }
+
+        // 2. If SMTP credentials are fully provided, attempt SMTP socket delivery
         if (!empty($cfg['host']) && !empty($cfg['user']) && !empty($cfg['pass'])) {
             try {
                 self::sendViaSmtp($cfg, $toEmail, $toName, $subject, $htmlBody, $textBody);
@@ -198,12 +224,160 @@ HTML;
               . "{$resetUrl}\n\n"
               . "This link expires in 30 minutes. If you did not request this, please ignore this message.";
 
-        return self::send($toEmail, $toName, $subject, $html, $text);
+        $cfg = self::config();
+        $resetTemplateId = (string) ($cfg['emailjs']['reset_template_id'] ?? '');
+
+        return self::send($toEmail, $toName, $subject, $html, $text, [
+            '_template_id' => $resetTemplateId,
+            'reset_url'    => $resetUrl,
+            'link'         => $resetUrl,
+            'garage_name'  => $garageName,
+            'expires_min'  => (string) PasswordResetService::TOKEN_LIFETIME_MINUTES,
+        ]);
+    }
+
+    /**
+     * Send a website contact inquiry notification to the garage inbox.
+     */
+    public static function sendContactNotification(array $inquiry): array
+    {
+        $garageName  = Setting::get('garage_name', 'Alpha Garage');
+        $garageEmail = trim((string) Setting::get('garage_email', ''));
+        if ($garageEmail === '' || !filter_var($garageEmail, FILTER_VALIDATE_EMAIL)) {
+            $garageEmail = self::config()['from_email'];
+        }
+        if ($garageEmail === '' || str_ends_with($garageEmail, '@localhost') || !filter_var($garageEmail, FILTER_VALIDATE_EMAIL)) {
+            return ['ok' => false, 'transport' => 'skipped', 'message' => 'No valid garage recipient email configured.'];
+        }
+
+        $senderName  = trim((string) ($inquiry['name'] ?? 'Customer'));
+        $senderEmail = trim((string) ($inquiry['email'] ?? ''));
+        $subjectLine = trim((string) ($inquiry['subject'] ?? 'New Contact Message'));
+        $bodyText    = trim((string) ($inquiry['message'] ?? ''));
+        $channel     = trim((string) ($inquiry['channel'] ?? 'Email'));
+        $phone       = trim((string) ($inquiry['phone'] ?? ''));
+
+        $fullText = $bodyText
+            . ($phone !== '' ? "\n\nPhone: {$phone}" : '')
+            . "\nPreferred Channel: {$channel}";
+
+        $html = '<p><strong>From:</strong> ' . e($senderName) . ' (' . e($senderEmail) . ')</p>'
+              . ($phone !== '' ? '<p><strong>Phone:</strong> ' . e($phone) . '</p>' : '')
+              . '<p><strong>Channel:</strong> ' . e($channel) . '</p>'
+              . '<p><strong>Message:</strong><br>' . nl2br(e($bodyText)) . '</p>';
+
+        return self::send($garageEmail, $garageName, $subjectLine, $html, $fullText, [
+            'name'     => $senderName,
+            'email'    => $senderEmail !== '' ? $senderEmail : $garageEmail,
+            'title'    => $subjectLine,
+            'message'  => $fullText,
+            'reply_to' => $senderEmail !== '' ? $senderEmail : $garageEmail,
+        ]);
     }
 
     private static function formatAddress(string $email, string $name): string
     {
         return empty($name) ? $email : sprintf('=?UTF-8?B?%s?= <%s>', base64_encode($name), $email);
+    }
+
+    /**
+     * Send an email via the EmailJS REST API (https://api.emailjs.com/api/v1.0/email/send).
+     */
+    private static function sendViaEmailJs(array $cfg, string $toEmail, string $toName, string $subject, string $htmlBody, string $textBody, array $extraTemplateParams = [], string $templateIdOverride = ''): void
+    {
+        $ejs = $cfg['emailjs'];
+        $plainText = $textBody !== '' ? $textBody : trim(strip_tags($htmlBody));
+        $templateParams = array_merge([
+            'to_email'     => $toEmail,
+            'email'        => $toEmail,
+            'to_name'      => $toName !== '' ? $toName : $toEmail,
+            'name'         => $toName !== '' ? $toName : $toEmail,
+            'subject'      => $subject,
+            'title'        => $subject,
+            'time'         => date('Y-m-d H:i:s'),
+            'message'      => $plainText,
+            'message_html' => $htmlBody,
+            'message_text' => $plainText,
+            'from_name'    => $cfg['from_name'],
+            'reply_to'     => $cfg['from_email'],
+        ], $extraTemplateParams);
+
+        $payload = [
+            'service_id'      => $ejs['service_id'],
+            'template_id'     => $templateIdOverride !== '' ? $templateIdOverride : $ejs['template_id'],
+            'user_id'         => $ejs['public_key'],
+            'template_params' => $templateParams,
+        ];
+        if (!empty($ejs['private_key'])) {
+            $payload['accessToken'] = $ejs['private_key'];
+        }
+
+        $json = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($json === false) {
+            throw new RuntimeException('Failed to encode EmailJS JSON payload.');
+        }
+
+        $endpoint = 'https://api.emailjs.com/api/v1.0/email/send';
+        if (function_exists('curl_init')) {
+            $ch = curl_init($endpoint);
+            $curlOpts = [
+                CURLOPT_POST           => true,
+                CURLOPT_POSTFIELDS     => $json,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT        => 15,
+                CURLOPT_HTTPHEADER     => [
+                    'Content-Type: application/json',
+                    'Accept: application/json, text/plain',
+                ],
+            ];
+            $caInfo = (string) ini_get('curl.cainfo');
+            if ($caInfo === '' || !is_file($caInfo)) {
+                foreach ([
+                    'C:/MAMP/bin/apache/bin/cacert.pem',
+                    'C:/MAMP/bin/curl/cacert.pem',
+                    '/etc/ssl/certs/ca-certificates.crt',
+                ] as $candidateCa) {
+                    if (is_file($candidateCa)) {
+                        $caInfo = $candidateCa;
+                        break;
+                    }
+                }
+            }
+            if ($caInfo !== '' && is_file($caInfo)) {
+                $curlOpts[CURLOPT_CAINFO] = $caInfo;
+            }
+            curl_setopt_array($ch, $curlOpts);
+            $response = curl_exec($ch);
+            $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $curlErr = curl_error($ch);
+            curl_close($ch);
+
+            if ($response === false) {
+                throw new RuntimeException('EmailJS cURL error: ' . $curlErr);
+            }
+            if ($status < 200 || $status >= 300) {
+                throw new RuntimeException("EmailJS API HTTP {$status}: " . trim((string) $response));
+            }
+            return;
+        }
+
+        $ctx = stream_context_create([
+            'http' => [
+                'method'        => 'POST',
+                'header'        => "Content-Type: application/json\r\nAccept: application/json, text/plain\r\n",
+                'content'       => $json,
+                'timeout'       => 15,
+                'ignore_errors' => true,
+            ],
+        ]);
+        $response = @file_get_contents($endpoint, false, $ctx);
+        $statusLine = $http_response_header[0] ?? '';
+        if ($response === false) {
+            throw new RuntimeException('EmailJS HTTP stream request failed.');
+        }
+        if (!preg_match('/\s(2\d{2})\b/', $statusLine)) {
+            throw new RuntimeException('EmailJS API error (' . $statusLine . '): ' . trim($response));
+        }
     }
 
     /**

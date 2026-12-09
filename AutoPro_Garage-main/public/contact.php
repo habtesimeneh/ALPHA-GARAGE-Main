@@ -92,7 +92,6 @@ if (is_post()) {
     <ul class="nav-menu-links" id="primary-navigation">
       <li><a href="<?= e(url('index.php')) ?>" class="nav-link"><?= e(t('Home', 'Home')) ?></a></li>
       <li><a href="<?= e(url('services.php')) ?>" class="nav-link"><?= e(t('Our Services', 'Our Services')) ?></a></li>
-      <li><a href="<?= e(url('videos.php')) ?>" class="nav-link"><?= e(t('Videos', 'Videos')) ?></a></li>
       <li><a href="<?= e(url('about.php')) ?>" class="nav-link"><?= e(t('About Us', 'About Us')) ?></a></li>
       <li><a href="<?= e(url('contact.php')) ?>" class="nav-link active contact-nav-link"><?= e(t('Contact', 'Contact')) ?></a></li>
       <?php if (!current_user()): ?><li class="mobile-nav-login"><a href="<?= e(url('login.php')) ?>" class="nav-link"><?= e(t('Client sign in', 'Client sign in')) ?></a></li><?php endif; ?>

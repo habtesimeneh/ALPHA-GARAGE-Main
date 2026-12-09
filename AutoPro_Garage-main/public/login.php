@@ -32,13 +32,16 @@ try {
 }
 
 $error = '';
-$username = '';
+$rememberedUsername = is_string($_COOKIE['GMS_REMEMBER_USER'] ?? null) ? trim((string) $_COOKIE['GMS_REMEMBER_USER']) : '';
+$username = $rememberedUsername;
+$rememberChecked = $rememberedUsername !== '';
 $redirectParam = safe_local_redirect((string) get('redirect', ''), '');
 
 if (is_post() && !$dbError) {
     $username = post('username');
     $password = (string) ($_POST['password'] ?? '');
     $remember = (bool) ((int) post('remember') === 1);
+    $rememberChecked = $remember;
     try {
         $res = AuthService::attempt($username, $password, $remember);
     } catch (Throwable $e) {
@@ -47,6 +50,27 @@ if (is_post() && !$dbError) {
         $res = null;
     }
     if ($res !== null && $res['ok']) {
+        $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
+        $rememberDays = max(1, (int) ($GLOBALS['config']['remember']['duration_days'] ?? 30));
+        if ($remember && ($GLOBALS['config']['remember']['enabled'] ?? true)) {
+            setcookie('GMS_REMEMBER_USER', $username, [
+                'expires'  => time() + $rememberDays * 86400,
+                'path'     => '/',
+                'domain'   => '',
+                'secure'   => $https,
+                'httponly' => true,
+                'samesite' => 'Lax',
+            ]);
+        } else {
+            setcookie('GMS_REMEMBER_USER', '', [
+                'expires'  => time() - 3600,
+                'path'     => '/',
+                'domain'   => '',
+                'secure'   => $https,
+                'httponly' => true,
+                'samesite' => 'Lax',
+            ]);
+        }
         flash('success', 'Welcome back to ' . $garageName . '.');
         $dest = post('redirect_url');
         redirect(safe_local_redirect((string) $dest, 'dashboard.php'));
@@ -201,7 +225,7 @@ $flashes = pull_flash();
       <div class="luxury-field">
         <label class="luxury-checkbox-label">
           <input type="checkbox" name="remember" value="1"
-                 class="luxury-checkbox" <?= $dbError ? 'disabled' : '' ?>>
+                 class="luxury-checkbox" <?= $rememberChecked ? 'checked' : '' ?> <?= $dbError ? 'disabled' : '' ?>>
           <span><?= e(t('Remember me on this device', 'Remember me on this device')) ?></span>
         </label>
       </div>

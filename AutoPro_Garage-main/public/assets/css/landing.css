@@ -2344,3 +2344,193 @@ body.landing-page {
   .public-user-dropdown .avatar { width: 26px; height: 26px; font-size: 0.75rem; }
   .public-user-dropdown > summary { padding: 2px 5px 2px 2px; gap: 3px; }
 }
+
+/* ==========================================================================
+   Promo Video Carousel (Home Page Inline Player)
+   ========================================================================== */
+.promo-video-section {
+  background: linear-gradient(180deg, #091c15 0%, #0d261d 100%);
+  color: #f8fafc;
+}
+.promo-video-section .section-title { color: #ffffff; }
+.promo-video-section .section-desc { color: #cbd5e1; }
+.promo-carousel {
+  max-width: 1020px;
+  margin: 0 auto;
+}
+.promo-video-card {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 1.75rem;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(212, 175, 55, 0.32);
+  border-radius: 16px;
+  padding: 1.25rem;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.35);
+}
+.promo-video-card[hidden] { display: none; }
+.promo-video-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #040d0a;
+  border-radius: 12px;
+  overflow: hidden;
+  cursor: pointer;
+  border: 1px solid rgba(212, 175, 55, 0.25);
+}
+.promo-video-stage.is-playing { cursor: default; }
+.promo-video-thumb,
+.promo-video-stage iframe,
+.promo-video-stage video {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border: 0;
+  object-fit: cover;
+}
+.promo-video-stage video { object-fit: contain; background: #000; }
+.promo-video-fallback {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  font-size: 3rem;
+  background: #0a2018;
+}
+.promo-cat-badge,
+.promo-dur-badge {
+  position: absolute;
+  top: 10px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  background: rgba(7, 23, 17, 0.85);
+  color: #D4AF37;
+  border: 1px solid rgba(212, 175, 55, 0.45);
+}
+.promo-cat-badge { left: 10px; }
+.promo-dur-badge { right: 10px; color: #ffffff; }
+.promo-play-btn {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 64px;
+  height: 64px;
+  border-radius: 9999px;
+  border: 2px solid #ffffff;
+  background: rgba(212, 175, 55, 0.92);
+  color: #071711;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+.promo-play-btn:hover { transform: translate(-50%, -50%) scale(1.08); background: #f3d06b; }
+.promo-video-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+.promo-source-pill {
+  align-self: flex-start;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: rgba(212, 175, 55, 0.16);
+  color: #D4AF37;
+  border: 1px solid rgba(212, 175, 55, 0.35);
+}
+.promo-video-title {
+  margin: 0;
+  font-size: 1.4rem;
+  line-height: 1.3;
+  color: #ffffff;
+}
+.promo-video-desc {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: #cbd5e1;
+}
+.promo-video-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.35rem;
+}
+.promo-slide-counter {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #D4AF37;
+}
+.promo-carousel-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 1.25rem;
+}
+.promo-nav-btn {
+  background: rgba(255, 255, 255, 0.07);
+  color: #f8fafc;
+  border: 1px solid rgba(212, 175, 55, 0.4);
+  border-radius: 9999px;
+  padding: 0.55rem 1.2rem;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+.promo-nav-btn:hover {
+  background: rgba(212, 175, 55, 0.22);
+  border-color: #D4AF37;
+}
+.promo-dots {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.promo-dot {
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  border-radius: 9999px;
+  border: 0;
+  background: rgba(255, 255, 255, 0.28);
+  cursor: pointer;
+  transition: width 0.2s ease, background 0.2s ease;
+}
+.promo-dot.is-active {
+  width: 26px;
+  background: #D4AF37;
+}
+.promo-video-empty {
+  text-align: center;
+  padding: 2rem;
+  border: 1px dashed rgba(212, 175, 55, 0.35);
+  border-radius: 12px;
+  color: #cbd5e1;
+}
+@media (max-width: 860px) {
+  .promo-video-card {
+    grid-template-columns: 1fr;
+    gap: 1.15rem;
+    padding: 1rem;
+  }
+  .promo-video-title { font-size: 1.2rem; }
+}
+@media (max-width: 480px) {
+  .promo-nav-btn { padding: 0.45rem 0.9rem; font-size: 0.8rem; }
+  .promo-play-btn { width: 52px; height: 52px; }
+}
