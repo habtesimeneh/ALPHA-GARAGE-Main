@@ -299,6 +299,14 @@ final class JobService
             self::addUpdate($id, 'status', $note ?: null, $old, $new);
             AuditLogger::log('job_status_changed', 'job_cards', $id, ['status' => $old], ['status' => $new, 'note' => $note, 'parts_returned_lines' => $returned]);
             if ($job['mechanic_id']) { self::syncMechanicAvailability((int) $job['mechanic_id']); }
+            if ($old !== $new) {
+                NotificationService::notifyCustomer(
+                    (int) $job['customer_id'],
+                    'Repair Status Updated: ' . $new,
+                    'Job card ' . ($job['job_number'] ?? ('#' . $id)) . ' changed from ' . $old . ' to ' . $new . ($note !== '' ? ' — ' . $note : '.'),
+                    'customer.php#repairs'
+                );
+            }
         });
     }
 

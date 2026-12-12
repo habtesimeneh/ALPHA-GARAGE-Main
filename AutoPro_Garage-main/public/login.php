@@ -19,9 +19,10 @@ $databaseFailureMessage = static function (Throwable $e): string {
     return 'Sign-in is temporarily unavailable. Please try again later or contact the garage administrator.';
 };
 
+$tabAuth = get('tab_auth') === '1' || post('tab_auth') === '1';
 try {
     $user = current_user();
-    if ($user) {
+    if ($user && !$tabAuth) {
         $redirect = get('redirect');
         redirect(safe_local_redirect((string) $redirect, 'dashboard.php'));
     }
@@ -71,6 +72,7 @@ if (is_post() && !$dbError) {
                 'samesite' => 'Lax',
             ]);
         }
+        $_SESSION['gms_tab_grant'] = 1;
         flash('success', 'Welcome back to ' . $garageName . '.');
         $dest = post('redirect_url');
         redirect(safe_local_redirect((string) $dest, 'dashboard.php'));
@@ -186,6 +188,9 @@ $flashes = pull_flash();
     <form method="post" autocomplete="off" novalidate>
       <?= csrf_field() ?>
       <input type="hidden" name="redirect_url" value="<?= e($redirectParam) ?>">
+      <?php if ($tabAuth): ?>
+        <input type="hidden" name="tab_auth" value="1">
+      <?php endif; ?>
 
       <!-- Username or Email -->
       <div class="luxury-field">
@@ -247,5 +252,8 @@ $flashes = pull_flash();
 <script src="<?= e(asset('js/luxury.js')) ?>"></script>
 <script src="<?= e(asset('js/i18n.js')) ?>"></script>
 <script src="<?= e(asset('js/scroll-animations.js')) ?>"></script>
+<?php if (empty($user)): ?>
+<script src="<?= e(asset('js/tab-guard.js')) ?>" data-tab-clear="1"></script>
+<?php endif; ?>
 </body>
 </html>

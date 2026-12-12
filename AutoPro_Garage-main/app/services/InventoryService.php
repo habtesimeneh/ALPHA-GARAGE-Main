@@ -90,6 +90,9 @@ final class InventoryService
             Database::run('UPDATE spare_parts SET quantity = ? WHERE id = ?', [$after, $partId]);
             self::ledger($partId, $direction === 'in' ? 'adjustment_in' : 'adjustment_out', $qty, $after, null, null, null, null, $reason);
             AuditLogger::log('stock_adjustment_' . $direction, 'inventory', $partId, ['quantity' => (int) $p['quantity']], ['quantity' => $after, 'reason' => $reason]);
+            if ($direction === 'out') {
+                self::notifyIfLowStock($p, $after);
+            }
         });
     }
 
@@ -126,7 +129,28 @@ final class InventoryService
                 [$jobId, $uid, 'Issued ' . $qty . ' × ' . $p['name'] . ' (' . $p['sku'] . ')']);
             AuditLogger::log('parts_issued', 'inventory', $partId, ['quantity' => (int) $p['quantity']],
                 ['quantity' => $after, 'issued' => $qty, 'job_card' => $job['job_number'], 'request_id' => $requestId]);
+            self::notifyIfLowStock($p, $after);
         });
+    }
+
+    /** Broadcast a low-stock / out-of-stock alert (triggers toast + chime for managers). */
+    private static function notifyIfLowStock(array $part, int $after): void
+    {
+        $reorder = (int) ($part['reorder_level'] ?? 0);
+        if ($after > $reorder) {
+            return;
+        }
+        $title = $after <= 0 ? 'Out of Stock Alert' : 'Low Stock Alert';
+        $statusText = $after <= 0
+            ? 'is OUT OF STOCK (0 remaining).'
+            : "is running low ({$after} remaining, reorder level {$reorder}).";
+        $msg = trim((string) ($part['name'] ?? 'Spare part')) . ' (' . trim((string) ($part['sku'] ?? '')) . ') ' . $statusText;
+        try {
+            NotificationService::broadcast($title, $msg, 'inventory/', 'company_manager');
+            NotificationService::broadcast($title, $msg, 'inventory/', 'inventory_manager');
+        } catch (Throwable $e) {
+            app_log('Low-stock notification failed: ' . $e->getMessage());
+        }
     }
 
     /** Issue several distinct parts atomically; any invalid line rolls back every stock movement. */

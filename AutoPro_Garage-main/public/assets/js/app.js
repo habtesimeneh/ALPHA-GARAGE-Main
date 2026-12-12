@@ -292,6 +292,32 @@
     let audioCtx = null;
     let pendingChime = false;
 
+    const requestNativePermission = () => {
+      if (!('Notification' in window)) return;
+      if (Notification.permission === 'default') {
+        try { Notification.requestPermission().catch(() => { /* ignore */ }); } catch (e) { /* ignore */ }
+      }
+    };
+
+    const showDeviceNotification = (title, body, link) => {
+      if (!soundEnabled || !('Notification' in window)) return;
+      if (Notification.permission !== 'granted') return;
+      try {
+        const icon = document.querySelector('link[rel="icon"]');
+        const n = new Notification(title || 'Alpha Garage Alert', {
+          body: body || '',
+          icon: icon ? icon.href : undefined,
+          silent: false,
+          tag: 'gms-' + String(title || 'alert').slice(0, 32),
+        });
+        n.onclick = () => {
+          window.focus();
+          if (link) window.location.href = link;
+          n.close();
+        };
+      } catch (e) { /* browser restriction */ }
+    };
+
     const getAudioCtx = () => {
       const Ctx = window.AudioContext || window.webkitAudioContext;
       if (!Ctx) return null;
@@ -309,12 +335,12 @@
         osc.type = 'sine';
         osc.frequency.setValueAtTime(freq, start);
         gain.gain.setValueAtTime(0.0001, start);
-        gain.gain.exponentialRampToValueAtTime(0.14, start + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.28);
+        gain.gain.exponentialRampToValueAtTime(0.35, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.35);
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start(start);
-        osc.stop(start + 0.3);
+        osc.stop(start + 0.38);
       });
     };
 
@@ -337,15 +363,20 @@
     };
 
     const unlockAudioOnGesture = () => {
-      if (!pendingChime || !soundEnabled) return;
+      if (!soundEnabled) return;
       const ctx = getAudioCtx();
       if (!ctx) return;
-      ctx.resume().then(() => {
-        if (pendingChime && soundEnabled) {
-          pendingChime = false;
-          playToneSequence(ctx);
-        }
-      }).catch(() => { /* ignore */ });
+      if (ctx.state === 'suspended') {
+        ctx.resume().then(() => {
+          if (pendingChime && soundEnabled) {
+            pendingChime = false;
+            playToneSequence(ctx);
+          }
+        }).catch(() => { /* ignore */ });
+      } else if (pendingChime) {
+        pendingChime = false;
+        playToneSequence(ctx);
+      }
     };
     document.addEventListener('pointerdown', unlockAudioOnGesture, { passive: true });
     document.addEventListener('keydown', unlockAudioOnGesture, { passive: true });
@@ -357,7 +388,11 @@
         soundEnabled = !soundEnabled;
         try { localStorage.setItem(SOUND_KEY, soundEnabled ? 'on' : 'off'); } catch (err) { /* ignore */ }
         syncSoundBtn();
-        if (soundEnabled) playChime();
+        if (soundEnabled) {
+          requestNativePermission();
+          playChime();
+          showDeviceNotification('Alpha Garage Notifications ON', 'You will receive device alerts with sound.');
+        }
       });
     }
 
@@ -416,6 +451,7 @@
       const label = firstTitle ? firstTitle.textContent : 'New alert';
       toast(initialCount === 1 ? label : `${initialCount} unread alerts — ${label}`, 'info', 8000);
       playChime();
+      showDeviceNotification('Alpha Garage', initialCount === 1 ? label : `${initialCount} unread alerts — ${label}`, '');
     }
 
     let pollTimer = null;
@@ -443,6 +479,7 @@
             const msg = newest ? `${newest.title}: ${newest.message}` : `${count} unread alert(s)`;
             toast(msg, 'info', 8000);
             playChime();
+            showDeviceNotification(newest ? (newest.title || 'Alpha Garage Alert') : 'Alpha Garage Alert', newest ? (newest.message || '') : msg, newest ? (newest.link || '') : '');
           }
         })
         .catch(() => { /* network hiccup: retry on next interval */ });

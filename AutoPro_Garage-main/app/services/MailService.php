@@ -76,12 +76,12 @@ final class MailService
         $cfg = self::config();
         $error = '';
 
-        // 1. If EmailJS credentials are provided, attempt EmailJS REST API delivery
+        // 1. If EmailJS credentials are provided (and not in automated test mode), attempt EmailJS REST API delivery
         $ejs = $cfg['emailjs'] ?? [];
         $templateOverride = trim((string) ($extraTemplateParams['_template_id'] ?? ''));
         unset($extraTemplateParams['_template_id']);
         $effectiveTemplateId = $templateOverride !== '' ? $templateOverride : ($ejs['template_id'] ?? '');
-        if (!empty($ejs['service_id']) && $effectiveTemplateId !== '' && !empty($ejs['public_key'])) {
+        if (getenv('GMS_TEST_MODE') !== '1' && !empty($ejs['service_id']) && $effectiveTemplateId !== '' && !empty($ejs['public_key'])) {
             try {
                 self::sendViaEmailJs($cfg, $toEmail, $toName, $subject, $htmlBody, $textBody, $extraTemplateParams, $effectiveTemplateId);
                 return ['ok' => true, 'transport' => 'emailjs', 'message' => 'Email sent successfully via EmailJS.'];
@@ -272,6 +272,143 @@ HTML;
             'title'    => $subjectLine,
             'message'  => $fullText,
             'reply_to' => $senderEmail !== '' ? $senderEmail : $garageEmail,
+        ]);
+    }
+
+    /**
+     * Send service booking confirmation/notification via EmailJS.
+     */
+    public static function sendBookingNotification(array $apt): array
+    {
+        $garageName  = Setting::get('garage_name', 'Alpha Garage');
+        $aptNumber   = trim((string) ($apt['appointment_number'] ?? ''));
+        $custName    = trim((string) ($apt['customer_name'] ?? 'Customer'));
+        $custEmail   = trim((string) ($apt['customer_email'] ?? ''));
+        $custPhone   = trim((string) ($apt['customer_phone'] ?? ''));
+        $plate       = trim((string) ($apt['plate_number'] ?? ''));
+        $vehicle     = trim(($apt['make'] ?? '') . ' ' . ($apt['model'] ?? '') . ' ' . ($apt['vehicle_year'] ?? ''));
+        $service     = trim((string) ($apt['service_name'] ?? 'General Service'));
+        $date        = trim((string) ($apt['appointment_date'] ?? ''));
+        $time        = trim((string) ($apt['appointment_time'] ?? ''));
+        $problem     = trim((string) ($apt['problem_description'] ?? ''));
+
+        $subject = "New Service Booking ({$aptNumber}) — {$garageName}";
+        $detailsText = "New customer service booking received.\n\n"
+                     . "Appointment: {$aptNumber}\n"
+                     . "Customer: {$custName}" . ($custPhone !== '' ? " ({$custPhone})" : '') . "\n"
+                     . ($custEmail !== '' ? "Customer Email: {$custEmail}\n" : '')
+                     . "Vehicle: {$vehicle}" . ($plate !== '' ? " [{$plate}]" : '') . "\n"
+                     . "Service: {$service}\n"
+                     . "Date & Time: {$date} {$time}"
+                     . ($problem !== '' ? "\nNotes: {$problem}" : '');
+
+        $html = '<p><strong>New customer service booking received.</strong></p>'
+              . '<p><strong>Appointment:</strong> ' . e($aptNumber) . '</p>'
+              . '<p><strong>Customer:</strong> ' . e($custName) . ($custPhone !== '' ? ' (' . e($custPhone) . ')' : '') . '</p>'
+              . ($custEmail !== '' ? '<p><strong>Customer Email:</strong> ' . e($custEmail) . '</p>' : '')
+              . '<p><strong>Vehicle:</strong> ' . e($vehicle) . ($plate !== '' ? ' [' . e($plate) . ']' : '') . '</p>'
+              . '<p><strong>Service:</strong> ' . e($service) . '</p>'
+              . '<p><strong>Date &amp; Time:</strong> ' . e(trim($date . ' ' . $time)) . '</p>'
+              . ($problem !== '' ? '<p><strong>Notes:</strong> ' . nl2br(e($problem)) . '</p>' : '');
+
+        // Primary target: all active Receptionist users
+        $recipients = [];
+        try {
+            $receps = Database::all(
+                "SELECT u.full_name, u.email
+                 FROM users u
+                 JOIN roles r ON r.id = u.role_id
+                 WHERE r.name = 'receptionist' AND u.is_active = 1 AND u.email IS NOT NULL AND u.email <> ''"
+            );
+            foreach ($receps as $r) {
+                $rEmail = trim((string) ($r['email'] ?? ''));
+                if ($rEmail !== '' && filter_var($rEmail, FILTER_VALIDATE_EMAIL)) {
+                    $recipients[strtolower($rEmail)] = [
+                        'email' => $rEmail,
+                        'name'  => trim((string) ($r['full_name'] ?? 'Receptionist')) ?: 'Receptionist',
+                    ];
+                }
+            }
+        } catch (Throwable $e) {
+            app_log('Failed to query receptionist emails for booking notification: ' . $e->getMessage());
+        }
+
+        // Fallback to garage_email if no active receptionist has a valid email
+        if ($recipients === []) {
+            $garageEmail = trim((string) Setting::get('garage_email', ''));
+            if ($garageEmail !== '' && filter_var($garageEmail, FILTER_VALIDATE_EMAIL)
+                && !str_ends_with(strtolower($garageEmail), '@localhost')) {
+                $recipients[strtolower($garageEmail)] = [
+                    'email' => $garageEmail,
+                    'name'  => $garageName . ' Reception',
+                ];
+            }
+        }
+
+        $lastResult = null;
+        foreach ($recipients as $rcpt) {
+            $lastResult = self::send($rcpt['email'], $rcpt['name'], $subject, $html, $detailsText, [
+                'name'     => $custName,
+                'email'    => $custEmail !== '' ? $custEmail : $rcpt['email'],
+                'title'    => $subject,
+                'time'     => trim($date . ' ' . $time),
+                'message'  => $detailsText,
+                'reply_to' => ($custEmail !== '' && filter_var($custEmail, FILTER_VALIDATE_EMAIL)) ? $custEmail : $rcpt['email'],
+            ]);
+        }
+
+        return $lastResult ?? [
+            'ok' => false, 'transport' => 'skipped', 'message' => 'No active receptionist email configured.',
+        ];
+    }
+
+    /**
+     * Send an EmailJS notification to the assigned technician's registered email.
+     */
+    public static function sendMechanicAssignedNotification(array $job, array $mechanic, string $claimTicket = ''): array
+    {
+        $userId = (int) ($mechanic['user_id'] ?? 0);
+        if ($userId <= 0) {
+            return ['ok' => false, 'transport' => 'skipped', 'message' => 'Mechanic has no linked user account.'];
+        }
+        $u = Database::one('SELECT full_name, email FROM users WHERE id = ? AND is_active = 1 LIMIT 1', [$userId]);
+        $techEmail = trim((string) ($u['email'] ?? ''));
+        if ($techEmail === '' || !filter_var($techEmail, FILTER_VALIDATE_EMAIL)) {
+            return ['ok' => false, 'transport' => 'skipped', 'message' => 'No valid technician email found.'];
+        }
+
+        $garageName = Setting::get('garage_name', 'Alpha Garage');
+        $techName   = trim((string) ($u['full_name'] ?? ($mechanic['full_name'] ?? 'Technician')));
+        $jobNumber  = trim((string) ($job['job_number'] ?? ('JC-' . ($job['id'] ?? ''))));
+        $plate      = trim((string) ($job['plate_number'] ?? 'Vehicle'));
+        $vehicle    = trim(($job['make'] ?? '') . ' ' . ($job['model'] ?? ''));
+        $customer   = trim((string) ($job['customer_name'] ?? 'Customer'));
+        $problem    = trim((string) ($job['reported_problem'] ?? 'General Repair'));
+
+        $subject = "New Job Assigned ({$jobNumber}) — {$garageName}";
+        $detailsText = "Hello {$techName},\n\n"
+                     . "A new job card has been assigned to you:\n"
+                     . "Job Card: {$jobNumber}\n"
+                     . "Customer: {$customer}\n"
+                     . "Vehicle: {$vehicle} [{$plate}]\n"
+                     . "Issue: {$problem}\n"
+                     . ($claimTicket !== '' ? "Claim Ticket: {$claimTicket}\n" : '')
+                     . "\nPlease log in to your Mechanic dashboard to start work.";
+
+        $html = '<p>Hello <strong>' . e($techName) . '</strong>,</p>'
+              . '<p>A new job card has been assigned to you:</p>'
+              . '<p><strong>Job Card:</strong> ' . e($jobNumber) . '</p>'
+              . '<p><strong>Customer:</strong> ' . e($customer) . '</p>'
+              . '<p><strong>Vehicle:</strong> ' . e($vehicle) . ' [' . e($plate) . ']</p>'
+              . '<p><strong>Issue:</strong> ' . nl2br(e($problem)) . '</p>'
+              . ($claimTicket !== '' ? '<p><strong>Claim Ticket:</strong> ' . e($claimTicket) . '</p>' : '')
+              . '<p>Please log in to your Mechanic dashboard to start work.</p>';
+
+        return self::send($techEmail, $techName, $subject, $html, $detailsText, [
+            'name'    => $techName,
+            'email'   => $techEmail,
+            'title'   => $subject,
+            'message' => $detailsText,
         ]);
     }
 

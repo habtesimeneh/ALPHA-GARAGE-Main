@@ -3,6 +3,11 @@
 .env.*
 !.env.example
 app/config/local.php
+AutoPro_Garage-main/app/config/local.php
+deploy_ready/
+tmp/
+~$*.doc
+AutoPro_Garage-main/*.zip
 storage/installed.lock
 
 # Storage Directories & Backups

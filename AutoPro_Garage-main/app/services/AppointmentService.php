@@ -124,10 +124,15 @@ final class AppointmentService
             return $id;
         });
 
-        // Send SMS only after successful DB commit; SMS failure never rolls back booking
+        // Send SMS and EmailJS notifications only after successful DB commit; failure never rolls back booking
         $aptData = self::find($id);
         if ($aptData) {
             SmsService::sendSafe(static fn () => SmsService::notifyBookingReceived($aptData));
+            try {
+                MailService::sendBookingNotification($aptData);
+            } catch (Throwable $e) {
+                app_log('Booking email notification failed: ' . $e->getMessage());
+            }
         }
         return $id;
     }
@@ -156,6 +161,12 @@ final class AppointmentService
                 'approved_by' => current_user()['id'] ?? null,
                 'reason' => $notes,
             ]);
+            NotificationService::notifyCustomer(
+                (int) $apt['customer_id'],
+                'Service Booking Approved',
+                'Your appointment ' . ($apt['appointment_number'] ?? ('#' . $id)) . ' has been approved.' . ($notes ? ' Note: ' . $notes : ''),
+                'customer.php#appointments'
+            );
         });
     }
 
@@ -173,6 +184,15 @@ final class AppointmentService
             Database::run('UPDATE appointments SET status = ? WHERE id = ?', [$status, $id]);
             AuditLogger::log('appointment_status_changed', 'appointments', $id,
                 ['status' => $apt['status']], ['status' => $status]);
+            if ($apt['status'] !== $status) {
+                $label = self::STATUSES[$status] ?? ucfirst($status);
+                NotificationService::notifyCustomer(
+                    (int) $apt['customer_id'],
+                    'Booking Status Updated: ' . $label,
+                    'Your appointment ' . ($apt['appointment_number'] ?? ('#' . $id)) . ' status changed to ' . $label . '.',
+                    'customer.php#appointments'
+                );
+            }
         });
     }
 

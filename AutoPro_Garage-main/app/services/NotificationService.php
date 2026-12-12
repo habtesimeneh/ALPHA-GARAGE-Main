@@ -26,6 +26,32 @@ final class NotificationService
         self::create($userId, null, $title, $message, $link);
     }
 
+    /** Send an in-app notification (+ chime via app.js) to the portal account linked to a customer record. */
+    public static function notifyCustomer(int $customerId, string $title, string $message, string $link = 'customer.php'): void
+    {
+        if ($customerId <= 0) {
+            return;
+        }
+        try {
+            $cust = Database::one('SELECT user_id, email FROM customers WHERE id = ? LIMIT 1', [$customerId]);
+            if (!$cust) {
+                return;
+            }
+            $userId = (int) ($cust['user_id'] ?? 0);
+            if ($userId <= 0 && !empty($cust['email'])) {
+                $userId = (int) Database::value(
+                    'SELECT id FROM users WHERE LOWER(email) = LOWER(?) AND is_active = 1 LIMIT 1',
+                    [trim((string) $cust['email'])]
+                );
+            }
+            if ($userId > 0) {
+                self::notifyUser($userId, $title, $message, $link);
+            }
+        } catch (Throwable $e) {
+            app_log('Customer notification failed: ' . $e->getMessage());
+        }
+    }
+
     public static function unreadForCurrentUser(): array
     {
         $u = current_user();

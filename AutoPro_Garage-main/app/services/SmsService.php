@@ -169,6 +169,14 @@ final class SmsService
         // SMS to Customer
         $custMsg = "Alpha Garage: Great news! Your service booking {$aptNumber} for vehicle {$plate} has been APPROVED by management. We are ready to receive your vehicle.";
         self::send($customerPhone, $custMsg, 'manager_approved_customer', $customerName, 'customer', 'appointments', (int) ($apt['id'] ?? 0));
+        if (!empty($apt['customer_id'])) {
+            NotificationService::notifyCustomer(
+                (int) $apt['customer_id'],
+                'Service Booking Approved',
+                "Your booking {$aptNumber} for {$plate} has been approved.",
+                'customer.php#appointments'
+            );
+        }
 
         // SMS to Receptionist
         $recPhone = self::getRolePhone('receptionist');
@@ -202,7 +210,7 @@ final class SmsService
         $mechMsg = "Alpha Garage [NEW JOB ASSIGNED]: Job {$jobNumber} assigned to you. Vehicle: {$plate} ({$makeModel}). Issue: {$problem}. Ticket: {$claimTicket}.";
         self::send($mechPhone, $mechMsg, 'mechanic_assigned', $mechName, 'mechanic', 'job_cards', (int) ($job['id'] ?? 0));
 
-        // In-app notification to Mechanic
+        // In-app notification to Mechanic (triggers toast + sound chime online & on next login)
         if (!empty($mechanic['user_id'])) {
             NotificationService::notifyUser(
                 (int) $mechanic['user_id'],
@@ -212,9 +220,24 @@ final class SmsService
             );
         }
 
-        // SMS to Customer with Claim Ticket
+        // EmailJS notification to Mechanic's registered email
+        try {
+            MailService::sendMechanicAssignedNotification($job, $mechanic, $claimTicket);
+        } catch (Throwable $e) {
+            app_log('Mechanic assignment email failed: ' . $e->getMessage());
+        }
+
+        // SMS & In-app notification to Customer with Claim Ticket
         $custMsg = "Alpha Garage: Your vehicle {$plate} is checked in (Job {$jobNumber}). Technician {$mechName} is assigned. Your Claim Ticket is {$claimTicket}. Present this ticket upon pickup!";
         self::send($customerPhone, $custMsg, 'vehicle_checked_in_customer', $customerName, 'customer', 'job_cards', (int) ($job['id'] ?? 0));
+        if (!empty($job['customer_id'])) {
+            NotificationService::notifyCustomer(
+                (int) $job['customer_id'],
+                'Technician Assigned to Your Vehicle',
+                "Job {$jobNumber} ({$plate}) is assigned to {$mechName}. Claim Ticket: {$claimTicket}.",
+                'customer.php#repairs'
+            );
+        }
     }
 
     /**
@@ -571,13 +594,96 @@ final class SmsService
     }
 
     /**
-     * Send SMS via local Android Phone SMS Gateway app.
+     * Send SMS via Android Phone SMS Gateway (local HTTP GET or TextBee Cloud HTTPS over any internet).
      */
     private static function sendAndroidGateway(string $phone, string $msg): array
     {
         $gatewayUrl = trim((string) Setting::get('sms_gateway_url', ''));
         if ($gatewayUrl === '') {
             return ['success' => false, 'gateway' => 'android_gateway', 'error' => 'Android Gateway URL not configured'];
+        }
+
+        // Cloud Android SMS Gateway (Traccar SMS Gateway: https://www.traccar.org/sms/)
+        if (str_contains(strtolower($gatewayUrl), 'traccar.org/sms')) {
+            $token = trim((string) Setting::get('sms_api_key', ''));
+            if ($token === '') {
+                return ['success' => false, 'gateway' => 'android_gateway', 'error' => 'Traccar Token not configured'];
+            }
+            $payload = json_encode(['to' => $phone, 'message' => $msg], JSON_UNESCAPED_UNICODE);
+            try {
+                $ch = curl_init($gatewayUrl);
+                curl_setopt_array($ch, [
+                    CURLOPT_POST           => true,
+                    CURLOPT_POSTFIELDS     => $payload,
+                    CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_TIMEOUT        => 12,
+                    CURLOPT_HTTPHEADER     => [
+                        'Content-Type: application/json',
+                        'Authorization: ' . $token,
+                    ],
+                ]);
+                $response = curl_exec($ch);
+                $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                $curlError = curl_error($ch);
+                curl_close($ch);
+
+                $decoded = json_decode((string) $response, true);
+                $isSuccess = ($httpCode >= 200 && $httpCode < 300)
+                    && empty($curlError)
+                    && is_array($decoded)
+                    && ((int) ($decoded['successCount'] ?? 0) > 0)
+                    && ((int) ($decoded['failureCount'] ?? 0) === 0);
+                if (!$isSuccess) {
+                    app_log('Traccar SMS Gateway error: HTTP ' . $httpCode . ' ' . trim((string) $response));
+                }
+                return [
+                    'success'   => $isSuccess,
+                    'gateway'   => 'android_gateway',
+                    'http_code' => $httpCode,
+                    'response'  => (string) $response,
+                    'error'     => $curlError,
+                ];
+            } catch (Throwable $e) {
+                return ['success' => false, 'gateway' => 'android_gateway', 'error' => $e->getMessage()];
+            }
+        }
+
+        // Cloud Android SMS Gateway (TextBee: https://api.textbee.dev/api/v1/gateway/devices/{id}/send-sms)
+        if (str_contains(strtolower($gatewayUrl), 'api.textbee.dev')) {
+            $apiKey = trim((string) Setting::get('sms_api_key', ''));
+            if ($apiKey === '') {
+                return ['success' => false, 'gateway' => 'android_gateway', 'error' => 'TextBee API Key not configured'];
+            }
+            $payload = json_encode(['recipients' => [$phone], 'message' => $msg], JSON_UNESCAPED_UNICODE);
+            try {
+                $ch = curl_init($gatewayUrl);
+                curl_setopt_array($ch, [
+                    CURLOPT_POST           => true,
+                    CURLOPT_POSTFIELDS     => $payload,
+                    CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_TIMEOUT        => 12,
+                    CURLOPT_HTTPHEADER     => [
+                        'Content-Type: application/json',
+                        'x-api-key: ' . $apiKey,
+                        'Accept: application/json',
+                    ],
+                ]);
+                $response = curl_exec($ch);
+                $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                $curlError = curl_error($ch);
+                curl_close($ch);
+
+                $isSuccess = ($httpCode >= 200 && $httpCode < 300) && empty($curlError);
+                return [
+                    'success'   => $isSuccess,
+                    'gateway'   => 'android_gateway',
+                    'http_code' => $httpCode,
+                    'response'  => (string) $response,
+                    'error'     => $curlError,
+                ];
+            } catch (Throwable $e) {
+                return ['success' => false, 'gateway' => 'android_gateway', 'error' => $e->getMessage()];
+            }
         }
 
         $url = rtrim($gatewayUrl, '/') . '?number=' . urlencode($phone) . '&message=' . urlencode($msg);

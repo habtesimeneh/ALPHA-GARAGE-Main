@@ -88,6 +88,7 @@ if (($GLOBALS['config']['remember']['enabled'] ?? false) && empty($_SESSION['uid
     $restored = AuthService::restoreFromRememberCookie();
     if ($restored) {
         $_SESSION['last_activity'] = time();
+        $_SESSION['gms_tab_grant'] = 1;
     }
 }
 

@@ -58,6 +58,18 @@ function ui_header(string $title, string $active = '', array $opts = []): void
 <title><?= e($title) ?> · <?= e($garage) ?></title>
 <link rel="icon" href="<?= e(asset('images/logo.svg')) ?>" type="image/svg+xml">
 <meta name="theme-color" content="#0B2E1B">
+<?php if ($u && empty($opts['bare']) && getenv('GMS_TEST_MODE') !== '1'):
+    $tabGrant = !empty($_SESSION['gms_tab_grant']);
+    if ($tabGrant) {
+        unset($_SESSION['gms_tab_grant']);
+    }
+?>
+<script src="<?= e(asset('js/tab-guard.js')) ?>"
+        data-tab-guard="1"
+        data-tab-grant="<?= $tabGrant ? '1' : '0' ?>"
+        data-base="<?= e(rtrim(base_url(), '/') . '/') ?>"
+        data-login-url="<?= e(url('login.php')) ?>"></script>
+<?php endif; ?>
 <?= css_links(array_values(array_filter((array) ($opts['styles'] ?? []), 'is_string'))) ?></head>
 <body class="<?= $bare ? 'auth-body' : 'app-body' ?>">
 <a class="skip-link" href="#content"><?= e(t('Skip to main content', 'Skip to main content')) ?></a>
