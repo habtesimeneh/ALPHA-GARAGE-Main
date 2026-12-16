@@ -86,7 +86,7 @@ page_header(
             <strong><?php if (can('vehicles.view')): ?><a href="<?= e(url('vehicles/view.php?id=' . $a['vehicle_id'])) ?>"><?= e($a['plate_number']) ?></a><?php else: ?><?= e($a['plate_number']) ?><?php endif; ?></strong><br>
             <small class="muted"><?= e($a['make'] . ' ' . $a['model']) ?></small>
           </td>
-          <td>
+          <td class="cell-wrap">
             <strong><?= e(t($a['service_name'] ?: 'General Inspection', $a['service_name'] ?: 'General Inspection')) ?></strong>
             <?php if (!empty($a['problem_description'])): ?><br><small class="muted"><?= e($a['problem_description']) ?></small><?php endif; ?>
           </td>

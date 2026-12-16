@@ -16,6 +16,9 @@ if (is_post()) {
         Setting::set('sms_gateway_provider', post('sms_gateway_provider', 'local_spool'), (int)$user['id']);
         Setting::set('sms_api_key', post('sms_api_key', ''), (int)$user['id']);
         Setting::set('sms_sender_id', post('sms_sender_id', ''), (int)$user['id']);
+        $senderPhoneRaw = trim((string) post('sms_sender_phone', ''));
+        $senderPhone = $senderPhoneRaw !== '' ? SmsService::normalizePhone($senderPhoneRaw) : '';
+        Setting::set('sms_sender_phone', $senderPhone, (int)$user['id']);
         Setting::set('sms_identifier_id', post('sms_identifier_id', ''), (int)$user['id']);
         Setting::set('sms_gateway_url', post('sms_gateway_url', ''), (int)$user['id']);
         Setting::set('sms_username', post('sms_username', 'sandbox'), (int)$user['id']);
@@ -85,6 +88,7 @@ page_header(
 $currentProvider = Setting::get('sms_gateway_provider', 'local_spool');
 $currentApiKey = Setting::get('sms_api_key', '');
 $currentSender = Setting::get('sms_sender_id', '');
+$currentSenderPhone = Setting::get('sms_sender_phone', '');
 $currentAndroidUrl = Setting::get('sms_gateway_url', '');
 ?>
 <!-- Gateway Configuration & Live Test Panel -->
@@ -170,10 +174,15 @@ $currentAndroidUrl = Setting::get('sms_gateway_url', '');
                    value="<?= e($currentSender ?: 'AlphaGarage') ?>" placeholder="e.g. AlphaGarage">
           </div>
           <div class="field">
-            <label for="sms_gateway_url"><?= e(t('Android Gateway URL', 'የአንድሮይድ ጌትዌይ IP')) ?></label>
-            <input class="input" type="text" id="sms_gateway_url" name="sms_gateway_url"
-                   value="<?= e($currentAndroidUrl) ?>" placeholder="e.g. http://192.168.1.50:8080/send">
+            <label for="sms_sender_phone"><?= e(t('Sender Phone Number (Android SIM)', 'የላኪው ስልክ ቁጥር (Android SIM)')) ?></label>
+            <input class="input" type="text" id="sms_sender_phone" name="sms_sender_phone"
+                   value="<?= e($currentSenderPhone) ?>" placeholder="e.g. +251911002233">
           </div>
+        </div>
+        <div class="field sms-field">
+          <label for="sms_gateway_url"><?= e(t('Android Gateway URL', 'የአንድሮይድ ጌትዌይ URL / IP')) ?></label>
+          <input class="input" type="text" id="sms_gateway_url" name="sms_gateway_url"
+                 value="<?= e($currentAndroidUrl) ?>" placeholder="e.g. https://www.traccar.org/sms/ or http://192.168.1.50:8080/send">
         </div>
         <button class="btn btn-ghost btn-sm" type="submit">
           💾 <?= e(t('Save Gateway Settings', 'ጌትዌይ ሴቭ አድርግ')) ?>

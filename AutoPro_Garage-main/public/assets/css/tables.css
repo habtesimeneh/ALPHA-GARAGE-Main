@@ -32,6 +32,7 @@ table.table { width: 100%; border-collapse: collapse; }
 .table tbody tr:hover { background: var(--gold-subtle); box-shadow: inset 3px 0 0 var(--gold-primary); }
 .table tr:last-child td { border-bottom: 0; }
 .table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.table .cell-wrap { min-width: 180px; max-width: 260px; white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
 .table tfoot td { font-weight: 750; background: var(--surface-alt); border-top: 2px solid var(--border-strong); color: var(--navy-primary); }
 .table td a { font-weight: 600; color: var(--text-primary); }
 .table td a:hover { color: var(--gold-text); text-decoration: underline; }

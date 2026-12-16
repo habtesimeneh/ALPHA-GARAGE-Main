@@ -148,6 +148,7 @@ final class InventoryService
         try {
             NotificationService::broadcast($title, $msg, 'inventory/', 'company_manager');
             NotificationService::broadcast($title, $msg, 'inventory/', 'inventory_manager');
+            SmsService::sendSafe(static fn () => SmsService::notifyLowStock($part, $after));
         } catch (Throwable $e) {
             app_log('Low-stock notification failed: ' . $e->getMessage());
         }

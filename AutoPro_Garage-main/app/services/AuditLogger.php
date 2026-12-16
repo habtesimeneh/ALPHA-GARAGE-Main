@@ -26,7 +26,7 @@ final class AuditLogger
         $ip = client_ip();
         $ua = user_agent();
 
-        return (int) Database::transaction(function (PDO $pdo) use ($actor, $action, $module, $recordId, $prevJson, $newJson, $result, $createdAt, $ip, $ua) {
+        $auditId = (int) Database::transaction(function (PDO $pdo) use ($actor, $action, $module, $recordId, $prevJson, $newJson, $result, $createdAt, $ip, $ua) {
             // Lock the chain head: appends are serialised so the chain stays linear.
             $head = $pdo->query('SELECT last_hash FROM audit_chain_head WHERE id = 1 FOR UPDATE')->fetch();
             $prevHash = $head ? (string) $head['last_hash'] : str_repeat('0', 64);
@@ -47,6 +47,23 @@ final class AuditLogger
             $pdo->prepare('UPDATE audit_chain_head SET last_id = ?, last_hash = ? WHERE id = 1')->execute([$id, $rowHash]);
             return $id;
         });
+
+        static $notifyingAdmin = false;
+        static $adminEvents = [
+            'user_created', 'user_edited', 'user_deactivated', 'user_reactivated',
+            'role_permissions_changed', 'settings_changed', 'password_reset_completed', 'login_locked',
+        ];
+        if (!$notifyingAdmin && in_array($action, $adminEvents, true) && class_exists('SmsService', false)) {
+            $notifyingAdmin = true;
+            try {
+                $by = $actor['username'] ?? 'system';
+                SmsService::sendSafe(static fn () => SmsService::notifyAdminPrivilegeEvent($action, "Module {$module} updated by {$by}.", $recordId));
+            } finally {
+                $notifyingAdmin = false;
+            }
+        }
+
+        return $auditId;
     }
 
     /** For security events (denials, failed logins): never let an audit failure hide the original error. */

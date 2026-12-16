@@ -47,6 +47,7 @@ final class PaymentService
                 return $pid;
             });
 
+            SmsService::sendSafe(static fn () => SmsService::notifyDirectPaymentOrRefund($invoiceId, 'payment', from_cents($cents), $method));
             return $id;
         } catch (Throwable $e) {
             if ($idempotencyKey !== null && $idempotencyKey !== '') {
@@ -98,6 +99,7 @@ final class PaymentService
                 return $pid;
             });
 
+            SmsService::sendSafe(static fn () => SmsService::notifyDirectPaymentOrRefund($invoiceId, 'refund', from_cents($cents), $method));
             return $id;
         } catch (Throwable $e) {
             if ($idempotencyKey !== null && $idempotencyKey !== '') {

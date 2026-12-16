@@ -537,7 +537,11 @@ final class ManualPaymentService
             return $subId;
         });
 
-        return self::getSubmission($submissionId);
+        $sub = self::getSubmission($submissionId);
+        if ($sub) {
+            SmsService::sendSafe(static fn () => SmsService::notifyPaymentSubmitted($sub));
+        }
+        return $sub;
     }
 
     // =========================================================================
@@ -580,7 +584,7 @@ final class ManualPaymentService
      */
     public static function verifyPayment(int $submissionId, int $reviewerId, ?string $notes = null, ?string $verifiedAmount = null): array
     {
-        return Database::transaction(function () use ($submissionId, $reviewerId, $notes, $verifiedAmount) {
+        $result = Database::transaction(function () use ($submissionId, $reviewerId, $notes, $verifiedAmount) {
             // 1. Lock submission row
             $sub = Database::one(
                 'SELECT ps.*, pm.name AS method_name, pm.code AS method_code
@@ -671,6 +675,10 @@ final class ManualPaymentService
 
             return self::getSubmission($submissionId);
         });
+        if ($result) {
+            SmsService::sendSafe(static fn () => SmsService::notifyPaymentStatusChanged($result, 'verified'));
+        }
+        return $result;
     }
 
     /**
@@ -685,7 +693,7 @@ final class ManualPaymentService
             throw new DomainException('A rejection reason is required.');
         }
 
-        return Database::transaction(function () use ($submissionId, $reviewerId, $reason, $notes) {
+        $result = Database::transaction(function () use ($submissionId, $reviewerId, $reason, $notes) {
             $sub = Database::one(
                 'SELECT * FROM payment_submissions WHERE id = ? FOR UPDATE',
                 [$submissionId]
@@ -728,6 +736,10 @@ final class ManualPaymentService
 
             return self::getSubmission($submissionId);
         });
+        if ($result) {
+            SmsService::sendSafe(static fn () => SmsService::notifyPaymentStatusChanged($result, 'rejected', $reason));
+        }
+        return $result;
     }
 
     /**

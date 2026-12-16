@@ -37,7 +37,7 @@ final class SmsService
         $jobNum = $job['job_number'] ?? ('#' . ($job['id'] ?? ''));
         $qNum = $quotation['quotation_number'] ?? '';
         $total = money((string) ($quotation['grand_total'] ?? '0.00'));
-        $msg = "ALPHA GARAGE: Dear {$customerName}, quotation {$qNum} for Job {$jobNum} is ready (Total: {$total}). Please review and approve it in your customer portal.";
+        $msg = "ALPHA GARAGE: Dear {$customerName}, initial quote {$qNum} for Job {$jobNum} is {$total}. Please log in to confirm agreement or submit payment to begin work.";
         if ($customerPhone) {
             self::send($customerPhone, $msg, 'quotation_ready', $customerName, 'customer', 'quotations', (int) ($quotation['id'] ?? 0));
         }
@@ -401,6 +401,213 @@ final class SmsService
         return $defaultPhone ?: '+251911000000';
     }
 
+    /** Send an SMS to every active user of a role who has a registered phone number. */
+    public static function sendToRole(
+        string $roleName,
+        string $message,
+        string $eventType,
+        ?string $entityType = null,
+        ?int $entityId = null
+    ): void {
+        $sentAny = false;
+        try {
+            $users = Database::all(
+                'SELECT u.full_name, u.phone FROM users u JOIN roles r ON r.id = u.role_id
+                 WHERE r.name = ? AND u.is_active = 1 AND u.phone IS NOT NULL AND u.phone != ""',
+                [$roleName]
+            );
+            $seen = [];
+            foreach ($users as $u) {
+                $norm = self::normalizePhone((string) $u['phone']);
+                if ($norm !== '' && !isset($seen[$norm])) {
+                    $seen[$norm] = true;
+                    self::send($norm, $message, $eventType, (string) ($u['full_name'] ?? $roleName), $roleName, $entityType, $entityId);
+                    $sentAny = true;
+                }
+            }
+        } catch (Throwable $e) {
+            app_log('sendToRole lookup failed: ' . $e->getMessage());
+        }
+        if (!$sentAny) {
+            $fallback = self::getRolePhone($roleName);
+            if ($fallback !== '') {
+                self::send($fallback, $message, $eventType, ucfirst($roleName), $roleName, $entityType, $entityId);
+            }
+        }
+    }
+
+    /** Customer + staff SMS when a job card's repair status changes. */
+    public static function notifyJobStatusChanged(int $jobId, string $oldStatus, string $newStatus, string $note = ''): void
+    {
+        $job = Database::one(
+            'SELECT j.id, j.job_number, j.reported_problem, c.full_name AS customer_name, c.phone AS customer_phone,
+                    v.plate_number, m.full_name AS mechanic_name, m.phone AS mechanic_phone
+             FROM job_cards j
+             JOIN customers c ON c.id = j.customer_id
+             JOIN vehicles v ON v.id = j.vehicle_id
+             LEFT JOIN mechanics m ON m.id = j.mechanic_id
+             WHERE j.id = ?',
+            [$jobId]
+        );
+        if (!$job) {
+            return;
+        }
+        $jobNum = $job['job_number'] ?? ('JC-' . $jobId);
+        $plate = $job['plate_number'] ?? 'Vehicle';
+        $custName = $job['customer_name'] ?? 'Customer';
+        $custPhone = (string) ($job['customer_phone'] ?? '');
+        $noteSuffix = trim($note) !== '' ? ' Note: ' . mb_substr(trim($note), 0, 80) : '';
+
+        if ($custPhone !== '') {
+            $msg = "Alpha Garage: Vehicle {$plate} (Job {$jobNum}) status changed from {$oldStatus} to {$newStatus}.{$noteSuffix}";
+            self::send($custPhone, $msg, 'job_status_changed', $custName, 'customer', 'job_cards', $jobId);
+        }
+        if ($newStatus === 'Cancelled' && !empty($job['mechanic_phone'])) {
+            $mMsg = "Alpha Garage: Job {$jobNum} ({$plate}) assigned to you has been Cancelled.{$noteSuffix}";
+            self::send((string) $job['mechanic_phone'], $mMsg, 'job_cancelled_mechanic', (string) ($job['mechanic_name'] ?? 'Mechanic'), 'mechanic', 'job_cards', $jobId);
+        }
+    }
+
+    /** Customer SMS when an appointment status is updated/approved. */
+    public static function notifyAppointmentStatusChanged(int $aptId, string $newStatus, ?string $notes = null): void
+    {
+        $apt = Database::one(
+            'SELECT a.id, a.appointment_number, a.appointment_date, a.appointment_time,
+                    c.full_name AS customer_name, c.phone AS customer_phone, v.plate_number
+             FROM appointments a
+             JOIN customers c ON c.id = a.customer_id
+             JOIN vehicles v ON v.id = a.vehicle_id
+             WHERE a.id = ?',
+            [$aptId]
+        );
+        if (!$apt || empty($apt['customer_phone'])) {
+            return;
+        }
+        $aptNum = $apt['appointment_number'] ?? ('APT-' . $aptId);
+        $plate = $apt['plate_number'] ?? 'Vehicle';
+        $noteTxt = trim((string) $notes) !== '' ? ' Note: ' . mb_substr(trim((string) $notes), 0, 70) : '';
+        $msg = "Alpha Garage: Your appointment {$aptNum} ({$plate}) status is now " . strtoupper($newStatus) . ".{$noteTxt}";
+        self::send((string) $apt['customer_phone'], $msg, 'appointment_status_changed', (string) $apt['customer_name'], 'customer', 'appointments', $aptId);
+    }
+
+    /** Customer SMS when an invoice / payment amount is generated. */
+    public static function notifyInvoiceCreated(int $invoiceId): void
+    {
+        $inv = Database::one(
+            'SELECT i.id, i.invoice_number, i.grand_total, i.balance, c.full_name AS customer_name, c.phone AS customer_phone, v.plate_number
+             FROM invoices i
+             JOIN customers c ON c.id = i.customer_id
+             JOIN vehicles v ON v.id = i.vehicle_id
+             WHERE i.id = ?',
+            [$invoiceId]
+        );
+        if (!$inv || empty($inv['customer_phone'])) {
+            return;
+        }
+        $total = money((string) $inv['grand_total']);
+        $bal = money((string) $inv['balance']);
+        $msg = "Alpha Garage: Invoice {$inv['invoice_number']} for {$inv['plate_number']} is ready. Total: {$total}, Balance Due: {$bal}. Please pay via the Customer Portal.";
+        self::send((string) $inv['customer_phone'], $msg, 'invoice_created', (string) $inv['customer_name'], 'customer', 'invoices', $invoiceId);
+    }
+
+    /** Accountant & Manager SMS when a customer submits a manual payment proof. */
+    public static function notifyPaymentSubmitted(array $sub): void
+    {
+        $subNum = $sub['submission_number'] ?? ('SUB-' . ($sub['id'] ?? ''));
+        $invNum = $sub['invoice_number'] ?? '';
+        $cust = $sub['customer_name'] ?? 'Customer';
+        $amt = money((string) ($sub['amount'] ?? '0.00'));
+        $method = $sub['method_name'] ?? 'Transfer';
+        $msg = "Alpha Garage [PAYMENT SUBMITTED]: {$subNum} by {$cust} for Invoice {$invNum} ({$amt} via {$method}). Please verify.";
+        self::sendToRole('accountant', $msg, 'payment_submitted_accountant', 'payment_submissions', (int) ($sub['id'] ?? 0));
+        self::sendToRole('company_manager', $msg, 'payment_submitted_manager', 'payment_submissions', (int) ($sub['id'] ?? 0));
+    }
+
+    /** Customer (& Receptionist if paid) SMS when manual payment status is verified or rejected. */
+    public static function notifyPaymentStatusChanged(array $sub, string $status, ?string $reason = null): void
+    {
+        $invId = (int) ($sub['invoice_id'] ?? 0);
+        $inv = $invId > 0 ? Database::one(
+            'SELECT i.invoice_number, i.balance, i.payment_status, c.full_name AS customer_name, c.phone AS customer_phone
+             FROM invoices i JOIN customers c ON c.id = i.customer_id WHERE i.id = ?',
+            [$invId]
+        ) : null;
+        $custPhone = (string) ($inv['customer_phone'] ?? ($sub['customer_phone'] ?? ''));
+        $custName = (string) ($inv['customer_name'] ?? ($sub['customer_name'] ?? 'Customer'));
+        $invNum = (string) ($inv['invoice_number'] ?? ($sub['invoice_number'] ?? ''));
+        $amt = money((string) ($sub['verified_amount'] ?? $sub['amount'] ?? '0.00'));
+
+        if ($custPhone !== '') {
+            if ($status === 'verified') {
+                $bal = money((string) ($inv['balance'] ?? '0.00'));
+                $pStat = (string) ($inv['payment_status'] ?? 'Paid');
+                $msg = "Alpha Garage: Payment of {$amt} for Invoice {$invNum} is VERIFIED ({$pStat}). Remaining balance: {$bal}.";
+            } else {
+                $why = trim((string) $reason) !== '' ? ' Reason: ' . mb_substr(trim((string) $reason), 0, 80) : '';
+                $msg = "Alpha Garage: Payment submission {$sub['submission_number']} ({$amt}) for Invoice {$invNum} was REJECTED.{$why} Please resubmit.";
+            }
+            self::send($custPhone, $msg, 'payment_status_' . $status, $custName, 'customer', 'payment_submissions', (int) ($sub['id'] ?? 0));
+        }
+
+        if ($status === 'verified' && ($inv['payment_status'] ?? '') === 'Paid') {
+            $rMsg = "Alpha Garage: Invoice {$invNum} ({$custName}) is now PAID in full. Vehicle cleared for release.";
+            self::sendToRole('receptionist', $rMsg, 'payment_cleared_reception', 'invoices', $invId);
+        }
+    }
+
+    /** Customer SMS when a direct payment or refund is recorded by staff. */
+    public static function notifyDirectPaymentOrRefund(int $invoiceId, string $kind, string $amount, string $method): void
+    {
+        $inv = Database::one(
+            'SELECT i.invoice_number, i.balance, i.payment_status, c.full_name AS customer_name, c.phone AS customer_phone
+             FROM invoices i JOIN customers c ON c.id = i.customer_id WHERE i.id = ?',
+            [$invoiceId]
+        );
+        if (!$inv || empty($inv['customer_phone'])) {
+            return;
+        }
+        $amt = money($amount);
+        $bal = money((string) $inv['balance']);
+        if ($kind === 'refund') {
+            $msg = "Alpha Garage: Refund of {$amt} recorded on Invoice {$inv['invoice_number']} ({$method}). Status: {$inv['payment_status']}.";
+        } else {
+            $msg = "Alpha Garage: Payment of {$amt} ({$method}) received for Invoice {$inv['invoice_number']}. Status: {$inv['payment_status']}, Balance: {$bal}.";
+        }
+        self::send((string) $inv['customer_phone'], $msg, 'payment_' . $kind, (string) $inv['customer_name'], 'customer', 'invoices', $invoiceId);
+    }
+
+    /** Inventory & Company Manager SMS on low stock or out of stock. */
+    public static function notifyLowStock(array $part, int $after): void
+    {
+        $reorder = (int) ($part['reorder_level'] ?? 0);
+        $name = trim((string) ($part['name'] ?? 'Spare Part'));
+        $sku = trim((string) ($part['sku'] ?? ''));
+        $label = $after <= 0 ? 'OUT OF STOCK (0 left)' : "LOW STOCK ({$after} left, reorder {$reorder})";
+        $msg = "Alpha Garage [INVENTORY ALERT]: {$name} ({$sku}) is {$label}.";
+        self::sendToRole('inventory_manager', $msg, 'low_stock_inventory', 'spare_parts', (int) ($part['id'] ?? 0));
+        self::sendToRole('company_manager', $msg, 'low_stock_manager', 'spare_parts', (int) ($part['id'] ?? 0));
+    }
+
+    /** Administrator SMS for privilege, user-role, settings, and security events. */
+    public static function notifyAdminPrivilegeEvent(string $actionType, string $summary, ?int $recordId = null): void
+    {
+        $msg = "Alpha Garage [ADMIN ALERT - {$actionType}]: {$summary}";
+        self::sendToRole('administrator', $msg, 'admin_' . $actionType, 'security', $recordId);
+    }
+
+    /** Manager & Receptionist SMS (+ Inventory if part requested) when mechanic sends inspection & required parts. */
+    public static function notifyInspectionAndParts(array $job, string $diagnosis, string $partsSummary): void
+    {
+        $jobNum = $job['job_number'] ?? ('JC-' . ($job['id'] ?? ''));
+        $plate = $job['plate_number'] ?? 'Vehicle';
+        $mech = $job['mechanic_name'] ?? 'Mechanic';
+        $diagShort = mb_substr(trim($diagnosis), 0, 80);
+        $partsShort = mb_substr(trim($partsSummary), 0, 90);
+        $msg = "Alpha Garage [INSPECTION & PARTS - {$jobNum}]: {$mech} inspected {$plate}. Fault: {$diagShort}. Needed: {$partsShort}.";
+        self::sendToRole('company_manager', $msg, 'inspection_parts_manager', 'job_cards', (int) ($job['id'] ?? 0));
+        self::sendToRole('receptionist', $msg, 'inspection_parts_reception', 'job_cards', (int) ($job['id'] ?? 0));
+    }
+
     /**
      * Normalize Ethiopian phone numbers.
      */
@@ -451,6 +658,9 @@ final class SmsService
      */
     public static function dispatchExternalGateway(string $phone, string $msg): ?array
     {
+        if (getenv('GMS_TEST_MODE') === '1') {
+            return null;
+        }
         $provider = Setting::get('sms_gateway_provider', 'local_spool');
         if ($provider === 'local_spool' || $provider === '') {
             return null;

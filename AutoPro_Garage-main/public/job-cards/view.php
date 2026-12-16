@@ -346,6 +346,29 @@ if ($j['status'] === 'Delivered') { $currentStageIdx = 6; }
       </div>
       <button class="btn btn-primary btn-sm" type="submit">Save Diagnosis</button>
     </form>
+    <hr class="section-divider">
+    <h4><?= e(t('Send Inspection & Required Parts to Manager & Reception', 'Send Inspection & Required Parts to Manager & Reception')) ?></h4>
+    <form method="post" action="<?= e($act) ?>" data-validate autocomplete="off">
+      <?= csrf_field() ?>
+      <input type="hidden" name="do" value="send_inspection_parts">
+      <input type="hidden" name="id" value="<?= $id ?>">
+      <div class="form-grid">
+        <?php
+          form_textarea('diagnosis', 'Vehicle Fault / Diagnosis', $j['diagnosis'] ?? '', [], ['maxlength' => 2000, 'placeholder' => 'Describe vehicle fault found during inspection...']);
+          form_textarea('required_repairs', 'Required Repairs & Action Plan', $j['required_repairs'] ?? '', [], ['maxlength' => 2000]);
+          if ($stockParts) {
+              $partOpts = ['' => '— Optional: Select Spare Part from Inventory —'];
+              foreach ($stockParts as $sp) {
+                  $partOpts[$sp['id']] = $sp['name'] . ' (' . $sp['sku'] . ') · Stock: ' . $sp['quantity'];
+              }
+              form_select('part_id', 'Required Spare Part (Optional)', $partOpts, '', [], []);
+              form_input('quantity', 'Quantity', '1', [], ['type' => 'number', 'min' => 1, 'max' => 1000]);
+          }
+          form_input('parts_note', 'Other Required Parts / Notes (Manager & Reception)', '', [], ['maxlength' => 500, 'placeholder' => 'e.g. Front brake pads x1, Engine oil 5W-30...']);
+        ?>
+      </div>
+      <button class="btn btn-primary btn-sm" type="submit">📤 <?= e(t('Send Inspection & Parts to Manager & Reception', 'Send Inspection & Parts to Manager & Reception')) ?></button>
+    </form>
   <?php endif; ?>
 </div>
 

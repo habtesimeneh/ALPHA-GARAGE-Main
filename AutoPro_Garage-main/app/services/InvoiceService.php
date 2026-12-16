@@ -22,7 +22,7 @@ final class InvoiceService
 
     public static function createForJob(int $jobId): int
     {
-        return (int) Database::transaction(function () use ($jobId) {
+        $invoiceId = (int) Database::transaction(function () use ($jobId) {
             $job = Database::one('SELECT * FROM job_cards WHERE id = ? FOR UPDATE', [$jobId]);
             if (!$job) { throw new DomainException('Job card not found.'); }
             if (!in_array($job['status'], ['Completed', 'Delivered'], true)) {
@@ -43,6 +43,8 @@ final class InvoiceService
             AuditLogger::log('invoice_created', 'invoices', $id, null, ['invoice_number' => $number, 'job_card' => $job['job_number'], 'grand_total' => $t['grand_total']]);
             return $id;
         });
+        SmsService::sendSafe(static fn () => SmsService::notifyInvoiceCreated($invoiceId));
+        return $invoiceId;
     }
 
     /** Re-read labor/parts from the job card. Refused once any payment exists. */

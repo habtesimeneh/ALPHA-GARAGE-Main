@@ -39,6 +39,23 @@ try {
             JobService::updateDiagnosis($id, post('diagnosis'), post('required_repairs'));
             flash('success', 'Diagnosis saved.');
             break;
+        case 'send_inspection_parts':
+            require_permission('jobs.progress');
+            $e = validate(
+                ['d' => post('diagnosis'), 'r' => post('required_repairs'), 'p' => post('parts_note')],
+                ['d' => 'max:2000', 'r' => 'max:2000', 'p' => 'max:500']
+            );
+            if ($e) { throw new DomainException('Input text exceeds the maximum allowed length.'); }
+            JobService::sendInspectionAndParts(
+                $id,
+                post('diagnosis'),
+                post('required_repairs'),
+                post_int('part_id'),
+                post_int('quantity', 1),
+                post('parts_note')
+            );
+            flash('success', t('Inspection & required parts sent to Manager and Reception!', 'Inspection & required parts sent to Manager and Reception!'));
+            break;
         case 'assign':
             require_permission('jobs.assign');
             JobService::assign($id, post_int('mechanic_id') ?: null);

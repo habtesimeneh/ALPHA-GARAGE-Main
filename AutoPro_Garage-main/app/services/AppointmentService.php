@@ -168,6 +168,7 @@ final class AppointmentService
                 'customer.php#appointments'
             );
         });
+        SmsService::sendSafe(static fn () => SmsService::notifyAppointmentStatusChanged($id, 'confirmed', $notes));
     }
 
     public static function updateStatus(int $id, string $status): void
@@ -176,7 +177,7 @@ final class AppointmentService
             throw new DomainException('Invalid appointment status.');
         }
 
-        Database::transaction(function () use ($id, $status) {
+        $changed = Database::transaction(function () use ($id, $status) {
             $apt = Database::one('SELECT * FROM appointments WHERE id = ? FOR UPDATE', [$id]);
             if (!$apt) {
                 throw new DomainException('Appointment not found.');
@@ -192,8 +193,13 @@ final class AppointmentService
                     'Your appointment ' . ($apt['appointment_number'] ?? ('#' . $id)) . ' status changed to ' . $label . '.',
                     'customer.php#appointments'
                 );
+                return true;
             }
+            return false;
         });
+        if ($changed) {
+            SmsService::sendSafe(static fn () => SmsService::notifyAppointmentStatusChanged($id, $status));
+        }
     }
 
     /**

@@ -270,7 +270,7 @@ final class JobService
 
     public static function changeStatus(int $id, string $new, string $note = ''): void
     {
-        Database::transaction(function () use ($id, $new, $note) {
+        $oldStatus = Database::transaction(function () use ($id, $new, $note) {
             $job = self::lock($id);
             $old = $job['status'];
             if (!in_array($new, self::TRANSITIONS[$old] ?? [], true)) {
@@ -307,7 +307,11 @@ final class JobService
                     'customer.php#repairs'
                 );
             }
+            return $old;
         });
+        if ($oldStatus !== $new) {
+            SmsService::sendSafe(static fn () => SmsService::notifyJobStatusChanged($id, (string) $oldStatus, $new, $note));
+        }
     }
 
     public static function addNote(int $id, string $note): void
@@ -354,6 +358,82 @@ final class JobService
         });
     }
 
+    /**
+     * Mechanic 1-click Inspection & Required Parts Report -> saves diagnosis, optional part request,
+     * and notifies both Company Manager and Receptionist via in-app sound alert + SMS.
+     */
+    public static function sendInspectionAndParts(
+        int $id,
+        string $diagnosis,
+        string $repairs,
+        int $partId = 0,
+        int $qty = 0,
+        string $partsNote = ''
+    ): void {
+        $diagnosis = trim($diagnosis);
+        $repairs = trim($repairs);
+        $partsNote = trim($partsNote);
+        if ($diagnosis === '' && $repairs === '' && $partId <= 0 && $partsNote === '') {
+            throw new DomainException('Please enter the inspection fault or required spare parts.');
+        }
+
+        $partsSummary = Database::transaction(function () use ($id, $diagnosis, $repairs, $partId, $qty, $partsNote): string {
+            $job = self::lock($id);
+            self::assertOpen($job);
+
+            $newDiag = $diagnosis !== '' ? $diagnosis : ($job['diagnosis'] ?? null);
+            $newRep = $repairs !== '' ? $repairs : ($job['required_repairs'] ?? null);
+            Database::run('UPDATE job_cards SET diagnosis = ?, required_repairs = ? WHERE id = ?', [$newDiag, $newRep, $id]);
+
+            $summaryParts = [];
+            if ($partId > 0) {
+                $q = max(1, min(1000, $qty));
+                $part = Database::one('SELECT id, name, sku, is_active FROM spare_parts WHERE id = ?', [$partId]);
+                if (!$part || !$part['is_active']) {
+                    throw new DomainException('Selected spare part not found or deactivated.');
+                }
+                Database::insert(
+                    'INSERT INTO part_requests (job_id, part_id, quantity, note, requested_by) VALUES (?,?,?,?,?)',
+                    [$id, $partId, $q, $partsNote ?: 'Requested during vehicle inspection', current_user()['id'] ?? null]
+                );
+                $summaryParts[] = $q . ' x ' . $part['name'] . ' (' . $part['sku'] . ')';
+            }
+            if ($partsNote !== '') {
+                $summaryParts[] = $partsNote;
+            }
+            $summary = $summaryParts ? implode('; ', $summaryParts) : ($repairs ?: 'See diagnosis');
+
+            $updateMsg = 'Inspection & parts sent to Manager & Reception — Fault: '
+                . ($diagnosis !== '' ? $diagnosis : 'Updated')
+                . ' | Parts needed: ' . $summary;
+            self::addUpdate($id, 'diagnosis', $updateMsg);
+            AuditLogger::log('inspection_parts_sent', 'job_cards', $id, null, [
+                'diagnosis' => $newDiag,
+                'parts'     => $summary,
+            ]);
+
+            $link = 'job-cards/view.php?id=' . $id;
+            $title = 'Vehicle Inspection & Parts Needed';
+            $notifMsg = ($job['job_number'] ?? ('#' . $id)) . ': ' . $summary;
+            NotificationService::broadcast($title, $notifMsg, $link, 'company_manager');
+            NotificationService::broadcast($title, $notifMsg, $link, 'receptionist');
+            if ($partId > 0) {
+                NotificationService::broadcast('New Part Request', $notifMsg, $link, 'inventory_manager');
+            }
+
+            return $summary;
+        });
+
+        $fullJob = self::find($id);
+        if ($fullJob) {
+            SmsService::sendSafe(static fn () => SmsService::notifyInspectionAndParts(
+                $fullJob,
+                $diagnosis !== '' ? $diagnosis : (string) ($fullJob['diagnosis'] ?? 'Inspection completed'),
+                $partsSummary
+            ));
+        }
+    }
+
     public static function syncMechanicAvailability(int $mechanicId): void
     {
         $m = Database::one('SELECT id, availability FROM mechanics WHERE id = ? FOR UPDATE', [$mechanicId]);
@@ -396,6 +476,14 @@ final class JobService
         $fullJob = self::find($id);
         if ($fullJob) {
             SmsService::sendSafe(static fn () => SmsService::notifyWorkCompleted($fullJob, $fullJob['mechanic_name'] ?? null));
+            if (!empty($fullJob['customer_id'])) {
+                NotificationService::notifyCustomer(
+                    (int) $fullJob['customer_id'],
+                    'Repair Work Completed',
+                    'Work on your vehicle ' . ($fullJob['plate_number'] ?? '') . ' (Job ' . ($fullJob['job_number'] ?? ('#' . $id)) . ') is completed.',
+                    'customer.php#repairs'
+                );
+            }
         }
     }
 
